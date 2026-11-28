@@ -24,16 +24,19 @@ class SignupController extends Controller
                         $user->stats()->create();
 
                         return $user;
-                    }, attempts: config('custom.database.transaction.attempts'));
+                    });
 
             /**
-             * Do other stuff after $user created
+             * Do other stuffs after $user created
              * 
              * Example:
              * 1. Send email for email verification
              * 2. Create $user's cache
-             * 3. Create internal analytic report
-             * 4. Etc
+             * 3. Create $user's storage directory
+             * 4. Create internal analytic report
+             * 5. Get user's location and store to internal analytic
+             * 6. Index the user for search (Elasticsearch / Meilisearch)
+             * 7. Etc
              */
 
             return response()->json(null, 204);
