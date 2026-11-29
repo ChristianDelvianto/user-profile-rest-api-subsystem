@@ -1,10 +1,10 @@
-name: Http Test - v1 User Follow Tests
+name: Simulate Http Test - v1 User Follow Tests
 
 on:
   pull_request:
-    branches: [main, v1/user]
+    branches: [main, v1/notification, v1/user]
   push:
-    branches: [main, v1/user]
+    branches: [main, v1/notification, v1/user]
 
 jobs:
   tests:
@@ -64,7 +64,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.5'
           extensions: mbstring, pdo_pgsql, bcmath, curl, gd, intl, zip
           coverage: xdebug
 
