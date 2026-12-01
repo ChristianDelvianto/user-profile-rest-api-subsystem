@@ -55,7 +55,7 @@ jobs:
       - name: Generate key
         run: php artisan key:generate
 
-      - name: Run v1 feature tests
+      - name: Run v1 feature tests with coverage
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
@@ -63,4 +63,11 @@ jobs:
           DB_DATABASE: laravel_test
           DB_USERNAME: laravel_user
           DB_PASSWORD: laravel_password
-        run: php artisan test tests/Feature/v1
+        run: php artisan test --coverage-clover=coverage.xml --min=80 tests/Feature/v1
+
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
