@@ -16,6 +16,8 @@ use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
+ * (Note for local test)
+ * 
  * Before test, make sure:
  * 1. Run php artisan migrate:fresh
  * 2. Run php artisan optimize:clear & php artisan optimize
@@ -81,14 +83,14 @@ class FollowTest extends TestCase
                     ])
                     ->throw();
 
-        $this->assertEquals(200, $response->status(), "Login failed for user id: {$follower->id}");
+        $this->assertEquals(200, $response->status(), "Login failed as user ID: {$follower->id}");
 
         // This line is mandatory, otherwise the test will throw 419 error
         $csrfCookie = $cookieJar->getCookieByName('XSRF-TOKEN');
 
         $this->assertNotNull($csrfCookie);
 
-        // Perform real http requests
+        // Perform http requests
         Http::batch(function (Batch $batch) use ($concurrencyCount, $cookieJar, $csrfCookie, $user) {
             for ($index = 0; $index < $concurrencyCount; $index++) {
                 $batch->as(($index + 1))
@@ -129,9 +131,9 @@ class FollowTest extends TestCase
     }
 
     /**
-     * Real-life scenario: multiple users follow the same user concurrently.
+     * Example real-life scenario: multiple users follow the same user concurrently.
      */
-    public function test_follow_from_10000_concurrent_users(): void
+    public function test_follow_from_10000_users_concurrently(): void
     {
         $usersCount = 10000; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
@@ -176,7 +178,7 @@ class FollowTest extends TestCase
                         ])
                         ->throw();
 
-            $this->assertEquals(200, $response->status(), 'Login failed for user id: ' . $follower->id);
+            $this->assertEquals(200, $response->status(), 'Login failed for user ID: ' . $follower->id);
 
             $csrfCookie = $cookieJar->getCookieByName('XSRF-TOKEN');
 
@@ -192,7 +194,7 @@ class FollowTest extends TestCase
         // Ensures all users are authenticated
         $this->assertEquals($usersCount, count($usersSessions), 'Failed to authenticate all users');
 
-        // Perform real http requests
+        // Perform http requests
         Http::batch(function (Batch $batch) use ($followers, $user, $usersSessions) {
             $followers->map(function (User $follower) use ($batch, $user, $usersSessions) {
                 $batch->as($follower->id)
@@ -207,8 +209,9 @@ class FollowTest extends TestCase
             })->all();
         })
         ->concurrency($usersCount)
-        ->send(); // FIRE!!!
+        ->send(); // Fire !!!
 
+        // Run queue worker
         $worker = new Process([
                     PHP_BINARY,
                     base_path('artisan'),

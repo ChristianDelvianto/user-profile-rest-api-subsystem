@@ -1,5 +1,10 @@
 # Niwmi – User Profile Subsystem
 
+![PHP](https://img.shields.io/badge/PHP-8.2-blue)
+![Laravel](https://img.shields.io/badge/Laravel-12-red)
+[![v1 Feature Tests](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml/badge.svg)](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml)
+[![codecov](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem/graph/badge.svg?token=3YEBEW9KBC)](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem)
+
 <sub>🚧 In Development</sub>
 
 An independent implementation of the user profile subsystem extracted and simplified from **Niwmi**, a social media platform I previously designed, built, and operated.
@@ -29,6 +34,7 @@ The subsystem currently consists of four modules:
 | Database | PostgreSQL |
 | Cache & Queue | Redis |
 | Authentication | Laravel Sanctum |
+| Broadcasting | Laravel Reverb
 | Testing | PHPUnit |
 | CI | GitHub Actions |
 
@@ -37,6 +43,10 @@ The subsystem currently consists of four modules:
 - Each module has its own development branch, routes, and test suite.
 - Modules are developed and tested independently.
 - Automated tests cover both expected behavior and potential failure scenarios.
+
+## Frontend Integration (Comming soon)
+
+A separate frontend repository will be provided to demonstrate integration with the backend subsystem, including authentication, profile management, follow system, and notifications.
 
 ## Documentation (Coming soon)
 
