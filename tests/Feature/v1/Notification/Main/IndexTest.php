@@ -105,6 +105,31 @@ class IndexTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_notification_throws_503_if_user_stat_not_found(): void
+    {
+        // Delete the user stats, so we can simulate the scenario where user stats not found
+        $this->user->stats()->delete();
+
+        /**
+         * Create a notification, otherwise the API will return 200 status code,
+         * because UserStat only will be fetched if the user has notifications.
+         */
+        Notification::factory()
+                    ->has(
+                        User::factory()->has(UserStat::factory(), 'stats')
+                    , 'users')
+                    ->create([
+                        'uuid' => Str::uuid()->toString(),
+                        'type' => NotificationType::AccountFollower->value,
+                        'groups_count' => 1,
+                        'user_id' => $this->user->id
+                    ]);
+
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertServiceUnavailable();
+    }
+
     /**
      * The goal: The oldest notification become the first in order.
      * 
