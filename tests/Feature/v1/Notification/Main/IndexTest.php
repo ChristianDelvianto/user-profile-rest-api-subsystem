@@ -338,8 +338,18 @@ class IndexTest extends TestCase
                 $json->has('items', 1)
                     ->has('items.0', function (AssertableJson $json) use ($usersCount) {
                         $json->has('groups_count')->where('groups_count', $usersCount)
-                            // Max 5 users
-                            ->has('users', $usersCount <= 5 ? $usersCount : 5)
+                            ->has('users', function (AssertableJson $json) {
+                                $json->has(5) // Max 5 users
+                                    ->has('0', function (AssertableJson $json) {
+                                        $json->has('id')
+                                            ->has('username')
+                                            ->has('name')
+                                            ->has('activity_id')
+                                            ->has('activity_created_at')
+                                            ->etc();
+                                    })
+                                    ->etc();
+                            })
                             ->etc();
                     })
                     ->etc();
