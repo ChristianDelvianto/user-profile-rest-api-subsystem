@@ -169,16 +169,16 @@ class IndexTest extends TestCase
         // Fast forward 10 seconds to the future
         $this->travel(10)->seconds();
 
-        $oldestNotification = $this->user->notifications()->oldest()->first();
-
         /**
          * Now we begin the update, the earliest user in $oldestNotification users group become the newest
          * (We order the notifications based from column 'created_at' from notification_user table)
          */
-        DB::table('notification_user')
-        ->where('notification_id', $oldestNotification->id)
-        ->oldest()
-        ->update(['created_at' => now()]);
+        $earliestUserOfTheOldestNotification = DB::table('notification_user')
+                                                ->where('notification_id', $oldestNotification->id)
+                                                ->oldest()
+                                                ->first();
+
+        DB::table('notification_user')->where('id', $earliestUserOfTheOldestNotification->id)->update(['created_at' => now()]);
 
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.notifications.index'))
@@ -230,6 +230,7 @@ class IndexTest extends TestCase
                                 'user_id' => $this->user->id
                             ]);
 
+        // User re-open / re-visit the notifications, and see the second notification is unread
         $response = $this->actingAs($this->user, 'web')
                     ->getJson(route('api.v1.notifications.index'))
                     ->assertOk()
@@ -240,10 +241,10 @@ class IndexTest extends TestCase
 
         $notifications = collect($response->json('items'));
 
-        // Ensures $firstNotification has 'is_read' value set to true
+        // Ensures $firstNotification (the oldest) has 'is_read' value set to true
         $this->assertTrue($notifications->where('uuid', '=', $firstNotification->uuid)->first()['is_read']);
 
-        // Ensures $secondNotification has 'is_read' value set to false
+        // Ensures $secondNotification (the newest) has 'is_read' value set to false
         $this->assertFalse($notifications->where('uuid', '=', $secondNotification->uuid)->first()['is_read']);
     }
 
@@ -277,7 +278,18 @@ class IndexTest extends TestCase
                                 ->has('last_activity_id')
                                 ->has('last_activity_at')
                                 ->has('is_read')
-                                ->has('users', 1)
+                                ->has('users', function (AssertableJson $json) {
+                                    $json->has(1)
+                                        ->has('0', function (AssertableJson $json) {
+                                            $json->has('id')
+                                                ->has('username')
+                                                ->has('name')
+                                                ->has('activity_id')
+                                                ->has('activity_created_at')
+                                                ->etc();
+                                        })
+                                        ->etc();            
+                                })
                                 ->etc();
                         })
                     ->etc();
