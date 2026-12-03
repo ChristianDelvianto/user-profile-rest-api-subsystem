@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class IndexController extends Controller
 {
@@ -29,6 +30,7 @@ class IndexController extends Controller
                     )
                     ->leftJoin('notification_user', 'notifications.id', '=', 'notification_user.notification_id')
                     ->with([
+                        'post:id,uuid,body,gallery,disk,user_id',
                         'users' => function ($query) {
                             $query->select(
                                 'users.id',
@@ -113,11 +115,22 @@ class IndexController extends Controller
     /**
      * Set notifications `is_read` attribute and the value comes from comparing user's user_stats `last_read_notification_at` with notification's `last_activity_at`.
      * 
-     * Tips: If you use VSCode, hover to the function name to read the function description easier. :P (HAHA !)
+     * Tip: If you use VSCode, hover to the function name to read the function description easier. :P (HAHA !)
      */
     protected function setIsReadAttribute(User $user, Collection $notifications): void
     {
-        $userStat = UserStat::where('user_id', $user->id)->firstOrFail();
+        /**
+         * Why we return 503 Service Unavailable when UserStat not found?
+         * The UserStat is a critical component for determining the read status of notifications. If it is missing, it indicates a potential issue with the user's data integrity. Returning a 503 Service Unavailable response informs the client that the service is temporarily unable to process the request due to this issue, prompting them to try again later.
+         * 
+         * Why not return 404 Not Found instead?
+         * This could be misleading and confusing for frontend developers (if this repo developed by separate teams), they might think the user or the API route does not exist, which is not the case.
+         * The user exists, but their UserStat record is missing, which is a different issue.
+         * A 503 response more accurately reflects the nature of the problem.
+         */
+        $userStat = UserStat::where('user_id', $user->id)->firstOr(function () {
+            throw new ServiceUnavailableHttpException(message: 'UserStat not found for the user.');
+        });
 
         $lastReadNotificationAt = Carbon::parse($userStat->last_read_notification_at);
 
