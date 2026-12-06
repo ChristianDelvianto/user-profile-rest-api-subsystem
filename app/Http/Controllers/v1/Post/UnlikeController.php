@@ -13,6 +13,9 @@ class UnlikeController extends Controller
 {
     /**
      * Handle the incoming request.
+     * 
+     * Note:
+     * $post below is a cached Post and the value is guaranteed Post record, (See routes/models.php: line 11)
      */
     public function __invoke(Request $request, Post $post): JsonResponse
     {
