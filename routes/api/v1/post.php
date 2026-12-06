@@ -14,8 +14,9 @@ Route::prefix('post')
         Route::prefix('like')
         ->middleware(['auth:web'])
         ->group(function () {
-            Route::post('/', LikeController::class)->withTrashed()->name('like');
-            Route::delete('/', UnlikeController::class)->withTrashed()->name('unlike');
+            Route::post('/', LikeController::class)->name('like');
+
+            Route::delete('/', UnlikeController::class)->name('unlike');
         });
     });
 });
