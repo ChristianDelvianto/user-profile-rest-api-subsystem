@@ -27,15 +27,20 @@ return [
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
         /**
-         * Use case:
+         * Use cases:
          * 1. Job / Queue
          * 2. Cron
-         * 3. Cache keys
           */
         'pattern' => [
             /** Replace * with notification's uuid */
             'groups_count' => 'notification:*:groups_count',
         ]
+    ],
+
+    'post' => [
+        'ttl_duration' => (60 * 60) * 24, // In seconds
+
+        'pattern' => 'post:*' // Replace * with post's uuid
     ],
 
     'post_stat' => [
@@ -51,10 +56,9 @@ return [
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
         /**
-         * Use case:
+         * Use cases:
          * 1. Job / Queue
          * 2. Cron
-         * 3. Cache keys
          */
         'pattern' => [ /** Replace * with user's id */
             'followers_count' => 'user_stat:*:followers_count',
@@ -62,6 +66,8 @@ return [
             'following_count' => 'user_stat:*:following_count',
 
             'notifications_count' => 'user_stat:*:notifications_count',
+
+            'last_read_notification_at' => 'user_stat:*:last_read_notification_at'
         ]
     ]
 ];
