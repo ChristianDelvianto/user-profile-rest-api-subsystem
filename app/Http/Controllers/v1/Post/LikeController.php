@@ -19,7 +19,7 @@ class LikeController extends Controller
      * Note:
      * $post below is a cached post and the value is guaranteed Post record,
      * For more detail of why we are using cache, see:
-     * 1. routes/models.php: line 29
+     * 1. routes/models.php: line 11
      * 2. PostImageGalleryController.php comments
      */
     public function __invoke(Request $request, Post $post): JsonResponse
