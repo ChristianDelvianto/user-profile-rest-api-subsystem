@@ -21,5 +21,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Throttles
         require base_path('throttles/api.php');
+
+        // Route model binding
+        require base_path('routes/models.php');
     }
 }
