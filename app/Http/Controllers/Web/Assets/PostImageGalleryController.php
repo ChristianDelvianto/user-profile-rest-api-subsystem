@@ -38,29 +38,41 @@ class PostImageGalleryController extends Controller
      */
     public function __invoke(Request $request, Post $post, string $file_name): BinaryFileResponse
     {
-        $postGalleryAccessDurationAfterSoftDeleted = config('custom.post.gallery.access_after_soft_deleted');
+        $postGalleryAccessDurationAfterSoftDeleted = config('custom.post.gallery.access_duration_after_soft_deleted');
+        $postGalleryImageExtensions = implode('|', config('custom.post.gallery.image.extensions'));
 
         /**
-         * Abort and return 404 if:
-         * 1. $file_name is not a valid file name
-         * 2. Post disk value is not 'local'
-         * 3. Post is soft deleted and the difference between 'now' and deleted_at is greater than 1 hour
-         * 
+         * Abort and return a 404 response if:
+         * 1. $file_name is not a valid file name.
+         * 2. The post's disk value is not 'local'.
+         * 3. The post has been soft-deleted for more than 1 hour.
+         *
          * Note:
-         * Users still can access the images within 60 minutes (1 hour) after the post is soft deleted.
-         * why I'm allowing this? So there will be no broken images / videos on clients end,
-         * as it could affect their user experiences. (You can set the param from config/custom/post.php)
+         * Users can still access images and videos for up to 60 minutes (1 hour)
+         * after a post has been soft-deleted.
+         *
+         * Why allow this?
+         * This helps prevent broken images and videos on the client side,
+         * which could negatively affect the user experience.
+         *
+         * You can configure this duration in config/custom/post.php.
          */
         abort_if(
-            ! preg_match('/^[a-zA-Z0-9_-]+\.(jpeg|jpg|png|webp)$/', $file_name)
+            ! preg_match("/^[a-zA-Z0-9_-]+\.({$postGalleryImageExtensions})$/", $file_name)
             || $post->disk !== PostDisk::Local->value
-            || $post->trashed() && Carbon::parse($post->deleted_at)->diffInHours(now(), true) > $postGalleryAccessDurationAfterSoftDeleted
+            || $post->trashed() && Carbon::parse($post->deleted_at)->diffInMinutes(now(), true) > $postGalleryAccessDurationAfterSoftDeleted
         , 404);
 
-        $galleries = collect($post->gallery); // $post->gallery is an array
+        // $post->gallery is an array
+        $galleries = collect($post->gallery);
 
-        // Search the $file_name in the post's gallery, if not found, abort and return 404
-        $gallery = $galleries->where('type', 'image')->where('file_name', $file_name)->firstOrFail();
+        /**
+         * Search the $file_name in the post's gallery,
+         * if not found, abort and return 404
+         */
+        $gallery = $galleries->where('type', 'image')->where('file_name', $file_name)->first();
+
+        abort_if(is_null($gallery), 404);
 
         /**
          * We use 'local' disk for this repo, and we already check if the post's disk is 'local' above,
