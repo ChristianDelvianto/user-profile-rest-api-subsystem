@@ -6,17 +6,17 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
- * By returning null, Laravel would instantly throw exception,
- * so our middleware or controller will not run the script.
+ * Returning null causes Laravel to throw an exception immediately,
+ * preventing the middleware and controller from executing.
  */
-Route::bind('post', function (string $uuid): ?Post {
-    if (! Str::isUuid(value: $uuid, version: null)) return null;
+Route::bind('post', function (string $value): ?Post {
+    if (! Str::isUuid($value)) return null;
 
-    $post = app(abstract: PostCache::class)->getByUuid(uuid: $uuid);
+    $post = app(PostCache::class)->getByUuid($value);
 
     /**
-     * return null if $post value is false (Not found),
-     * route model binding will automatically throws 404 error.
+     * Return null if $post is false (not found).
+     * Laravel's route model binding will automatically return a 404 response.
      */
     return $post === false ? null : $post;
 });
