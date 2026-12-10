@@ -20,16 +20,14 @@ class PostCache
         $cacheKey = str_replace('*', $uuid, config('custom.cache.post.pattern'));
 
         return Cache::remember($cacheKey, $cacheDuration, function () use ($uuid): false|Post {
-                    /**
-                     * We are returning false if post not exists.
-                     * 
-                     * We will cache non-exists post with value false,
-                     * this way we prevents DB from querying the non-exists post multiple times.
-                     */
                     $post = Post::withTrashed()
                             ->where(column: 'uuid', operator: '=', value: $uuid)
                             ->first();
 
+                    
+                    /**
+                     * We are returning false if post not exists.
+                     */
                     return $post ?? false;
                 });
     }
