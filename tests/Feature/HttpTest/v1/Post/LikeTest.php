@@ -235,11 +235,13 @@ class LikeTest extends TestCase
         // Ensures $post likes count equal with $usersCount
         $this->assertSame($usersCount, $post->likes()->count());
 
+        $postLikesCountCacheKey = str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count'));
+
+        // Ensures $post likes_count cache exists
+        $this->assertTrue(Cache::has($postLikesCountCacheKey));
+
         // Ensures $post likes_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($postLikesCountCacheKey, 0));
 
         // Ensures $postOwner notifications_count cache value equal with $usersCount
         $this->assertSame(
