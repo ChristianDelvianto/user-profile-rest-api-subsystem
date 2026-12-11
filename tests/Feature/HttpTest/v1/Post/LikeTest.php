@@ -3,6 +3,7 @@
 namespace Tests\Feature\HttpTest\v1\Post;
 
 use App\Models\Post;
+use App\Models\PostStat;
 use App\Models\User;
 use App\Models\UserStat;
 use GuzzleHttp\Cookie\CookieJar;
@@ -57,7 +58,7 @@ class LikeTest extends TestCase
         $concurrencyCount = 5;
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
-        $post = Post::factory()->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
+        $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
 
@@ -141,7 +142,7 @@ class LikeTest extends TestCase
         $usersSessions = []; // Store sessions of authenticated users
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
-        $post = Post::factory()->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
+        $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
 
         $users = collect([]);
 
@@ -235,15 +236,11 @@ class LikeTest extends TestCase
         // Ensures $post likes count equal with $usersCount
         $this->assertSame($usersCount, $post->likes()->count());
 
-        $this->assertTrue($post->hasAttribute('id'));
-
-        $postLikesCountCacheKey = str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count'));
-
-        // Ensures $post likes_count cache exists
-        $this->assertTrue(Cache::has($postLikesCountCacheKey));
-
         // Ensures $post likes_count cache value equal with $usersCount
-        $this->assertSame($usersCount, (int) Cache::get($postLikesCountCacheKey, 0));
+        $this->assertSame(
+            $usersCount,
+            (int) Cache::get(str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count')), 0)
+        );
 
         // Ensures $postOwner notifications_count cache value equal with $usersCount
         $this->assertSame(
