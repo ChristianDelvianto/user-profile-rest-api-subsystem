@@ -235,6 +235,8 @@ class LikeTest extends TestCase
         // Ensures $post likes count equal with $usersCount
         $this->assertSame($usersCount, $post->likes()->count());
 
+        $this->assertTrue($post->hasAttribute('id'));
+
         $postLikesCountCacheKey = str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count'));
 
         // Ensures $post likes_count cache exists
