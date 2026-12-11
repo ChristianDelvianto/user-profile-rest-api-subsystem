@@ -30,6 +30,7 @@ class LikeTest extends TestCase
     protected Post $post;
     protected User $otherUser;
     protected User $user;
+    protected string $postCacheKey;
     protected string $postLatestLikesNotificationCacheKey;
     protected string $postLikesCountCacheKey;
     protected string $userNotificationsCountCacheKey;
@@ -52,6 +53,7 @@ class LikeTest extends TestCase
         // $this->post belongs to $this->user
         $this->post = Post::factory()->has(PostStat::factory(), 'stats')->create(['user_id' => $this->user->id]);
 
+        $this->postCacheKey = str_replace('*', $this->post->uuid, config('custom.cache.post.pattern'));
         $this->postLatestLikesNotificationCacheKey = str_replace('*', $this->post->id, config('custom.cache.notification.last_group.pattern.post_like'));
         $this->postLikesCountCacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
         $this->userNotificationsCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.notifications_count'));
@@ -78,6 +80,36 @@ class LikeTest extends TestCase
                 'post_id' => $this->post->id,
                 'user_id' => $this->user->id
             ]);
+    }
+
+    /**
+     * CACHE_STORE must use 'redis', otherwise this test below will not work.
+     * (Because we are using Redis SCAN)
+     */
+    public function test_can_reconcile_post_likes_count_cache_successfully(): void
+    {
+        config(['cache.default' => 'redis']);
+
+        $likesCount = 1000;
+
+        $likesCountCacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
+
+        Cache::put($likesCountCacheKey, $likesCount, now()->addSeconds(10));
+
+        $this->assertTrue(Cache::has($likesCountCacheKey));
+
+        // Run the cron
+        $this->artisan('post_stat:sync-likes-count-value')
+            ->assertExitCode(0);
+
+        // Ensures cache removed
+        $this->assertFalse(Cache::has($likesCountCacheKey));
+
+        // Ensures likes_count value updated
+        $this->assertDatabaseHas(PostStat::class, [
+            'post_id' => $this->post->id,
+            'likes_count' => $likesCount
+        ]);
     }
 
     public function test_like_idempotency(): void
@@ -371,6 +403,24 @@ class LikeTest extends TestCase
         $this->assertFalse($firstNotification->id === $newNotification->id);
     }
 
+    public function test_like_will_store_non_exists_post_to_cache_with_value_as_false(): void
+    {
+        $nonExistsPostUuid = Str::uuid()->toString();
+
+        $this->assertNotSame($this->post->uuid, $nonExistsPostUuid);
+
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $nonExistsPostUuid]))
+            ->assertNotFound();
+
+        $postCacheKey = str_replace('*', $nonExistsPostUuid, config('custom.cache.post.pattern'));
+
+        $this->assertTrue(Cache::has($postCacheKey));
+
+        // The cache value is false
+        $this->assertTrue(false === Cache::get($postCacheKey));
+    }
+
     public function test_like_will_store_post_likes_count_to_cache(): void
     {
         $this->actingAs($this->otherUser, 'web')
@@ -381,6 +431,17 @@ class LikeTest extends TestCase
         Queue::pushed(UpdateLikesCountCacheJob::class, fn (UpdateLikesCountCacheJob $job) => $job->handle());
 
         $this->assertSame(1, (int) Cache::get($this->postLikesCountCacheKey, 0));
+    }
+
+    public function test_like_will_store_post_to_cache(): void
+    {
+        $this->assertFalse(Cache::has($this->postCacheKey));
+
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->postCacheKey));
     }
 
     public function test_like_will_update_notifications_groups_count_cache(): void
