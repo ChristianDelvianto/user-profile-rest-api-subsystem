@@ -17,8 +17,7 @@ class LikeController extends Controller
      * Handle the incoming request.
      * 
      * Note:
-     * $post below is a cached post and the value is guaranteed Post record,
-     * for more detail of why we are using cache. (See `routes/models.php`)
+     * $post below is a cached post. (See `routes/models.php`)
      */
     public function __invoke(Request $request, Post $post): JsonResponse
     {
@@ -30,9 +29,10 @@ class LikeController extends Controller
          *      and that would be a bad experience for the user.
          * 
          * Then, in what case we return 404 error?
-         * 1. Post not found (Permanent deleted by admin, or system: Cron / Scheduler)
-         * 2. When user trying to fetch the post's detail by visiting the post's detail page, then we should return 404 because the post is deleted
-         * 3. When user fetching comments of the post, then we should return 404 because the post is deleted
+         * 1. Post not found: non-existed post or permanent deleted by admin, or system (Cron / Scheduler)
+         *      (Usually already out of recommendation algorithm)
+         * 2. When user trying to fetch the post's detail by visiting the post's detail page
+         * 3. When user fetching comments of the post
          */
         if ($post->trashed()) {
             return response()->json(null, 204);
