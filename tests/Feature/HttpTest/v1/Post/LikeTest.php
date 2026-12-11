@@ -136,9 +136,9 @@ class LikeTest extends TestCase
     /**
      * Example real-life scenario: multiple users like the same post concurrently.
      */
-    public function test_like_from_10_users_concurrently(): void
+    public function test_like_from_10000_users_concurrently(): void
     {
-        $usersCount = 10; // Adjust this if we want to test more / less concurency
+        $usersCount = 10000; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
