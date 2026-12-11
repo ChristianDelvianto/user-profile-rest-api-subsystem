@@ -7,7 +7,14 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('post')
 ->as('post.')
 ->group(function () {
-    Route::prefix('{post}') // Route key name is 'uuid', see Post model for more detail
+    /**
+     * The route parameter uses `uuid` as its key.
+     * (See the Post model for its configuration)
+     *
+     * UUIDs are used instead of exposing internal database IDs in public URLs,
+     * reducing the risk of predictable ID enumeration and unauthorized record discovery.
+     */
+    Route::prefix('{post}')
     ->group(function () {
         // You can put other routes here
 
