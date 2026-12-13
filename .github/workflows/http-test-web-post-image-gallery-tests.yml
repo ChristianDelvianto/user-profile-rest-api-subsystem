@@ -1,4 +1,4 @@
-name: Simulate Http Test - web Post Image Gallery Tests
+name: Simulate Http Test - Web Assets Post Image Tests
 
 on:
   pull_request:
@@ -87,7 +87,7 @@ jobs:
       - name: Run database migrations
         run: php artisan migrate --force
 
-      - name: Start HTTP server and run post like tests
+      - name: Start HTTP server and run post image gallery tests
         shell: bash
         run: |
           PHP_CLI_SERVER_WORKERS=24 \
