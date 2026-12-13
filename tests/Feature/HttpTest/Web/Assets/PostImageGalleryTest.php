@@ -86,7 +86,7 @@ class PostImageGalleryTest extends TestCase
 
         try {
             // Perform concurrent HTTP requests
-            $results = Concurrency::createProcessDriver()->run($tasks);
+            $results = Concurrency::createForkDriver()->run($tasks);
 
             foreach ($results as $response) {
                 $this->assertSame(200, $response['status_code']);
