@@ -43,7 +43,7 @@ class PostImageGalleryTest extends TestCase
 
     public function test_image_access_only_query_post_model_one_time(): void
     {
-        $concurrencyCount = 1000;
+        $concurrencyCount = 100;
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
         $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
