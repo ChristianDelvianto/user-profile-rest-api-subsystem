@@ -43,7 +43,7 @@ class PostImageGalleryTest extends TestCase
 
     public function test_image_access_only_query_post_model_one_time(): void
     {
-        $concurrencyCount = 50;
+        $concurrencyCount = 1000;
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
         $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
@@ -89,13 +89,10 @@ class PostImageGalleryTest extends TestCase
             $results = Concurrency::run($tasks);
 
             foreach ($results as $response) {
-                logger('$response: ');
-                logger($response);
-
                 $this->assertSame(200, $response['status_code']);
             }
         } finally {
-            // $storage->deleteDirectory($postDirectoryPath);
+            $storage->deleteDirectory($postDirectoryPath);
         }
     }
 }
