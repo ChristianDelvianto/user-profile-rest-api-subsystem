@@ -16,11 +16,9 @@ class PostCache
      */
     public function getByUuid(string $uuid): false|Post
     {
-        $cacheDuration = config('custom.cache.post.ttl_duration');
-
         $cacheKey = str_replace('*', $uuid, config('custom.cache.post.pattern'));
 
-        $maxAttempts = 15;
+        $maxAttempts = config('custom.cache.lock.max_attempts');
         $attempt = 0;
 
         while ($attempt < $maxAttempts) {
@@ -32,11 +30,11 @@ class PostCache
                 return $post;
             }
 
-            $lock = Cache::lock("lock:{$cacheKey}", 10);
+            $lock = Cache::lock(name: "lock:{$cacheKey}", seconds: config('custom.cache.lock.lock_duration'));
 
             if ($lock->get()) {
                 try {
-                    return Cache::remember($cacheKey, $cacheDuration, function () use ($uuid): false|Post {
+                    return Cache::remember($cacheKey, config('custom.cache.post.ttl_duration'), function () use ($uuid): false|Post {
                                 $post = Post::withTrashed()->where('uuid', $uuid)->first();
 
                                 return $post ?? false;
@@ -48,12 +46,13 @@ class PostCache
                 }
             }
 
-            // Wait before recheck $post cache again
+            // Wait before re-check $post cache again
             if ($attempt < $maxAttempts) {
-                sleep(rand(2, 3));
+                sleep(config('custom.cache.lock.retry_interval'));
             }
         }
 
-        throw new \RuntimeException("Unable to retrieve post from cache after {$maxAttempts} attempts.");
+        // Let user try again from client-side
+        abort(500);
     }
 }
