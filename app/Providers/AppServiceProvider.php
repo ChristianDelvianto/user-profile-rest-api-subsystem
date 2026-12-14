@@ -25,10 +25,11 @@ class AppServiceProvider extends ServiceProvider
                     $testHeader = request()->header('X-Test-Run', null);
                     $testCacheKey = request()->header('X-Cache-Key', null);
 
-                    if (isset($testHeader) && Str::isUuid($testHeader) && isset($testCacheKey)) {
-                        if (Redis::exists($testCacheKey)) {
-                            Redis::incr($testCacheKey);
-                        }
+                    if (isset($testHeader) && Str::isUuid($testHeader)
+                        && isset($testCacheKey)
+                        && Redis::exists($testCacheKey)
+                    ) {
+                        Redis::incr($testCacheKey);
                     }
                 }
             });
