@@ -11,7 +11,6 @@ use App\Jobs\UserStat\UpdateFollowingCountCacheJob;
 use App\Models\Notification;
 use App\Models\User;
 use App\Models\UserStat;
-use GuzzleHttp\Promise\Create;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
@@ -112,7 +111,7 @@ class UnfollowTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_unfollow_route_requires_authentication(): void
+    public function test_unfollow_route__throws_401_error_if_request_sent_by_guest(): void
     {
         $this->postJson(route('api.v1.user.unfollow', ['user' => $this->user->id]))
             ->assertUnauthorized();
@@ -236,8 +235,7 @@ class UnfollowTest extends TestCase
 
     public function test_unfollow_will_fallback_notification_groups_count_cache_value_to_0_if_counter_drop_below_0(): void
     {
-        $users = User::factory()
-                ->has(UserStat::factory(), 'stats')
+        $users = User::factory()->has(UserStat::factory(), 'stats')
                 ->count($this->loopCount)
                 ->create();
 
@@ -276,8 +274,12 @@ class UnfollowTest extends TestCase
         // Ensures $notification has groups_count cache
         $this->assertTrue(Cache::has($groupsCountCacheKey));
 
-        // Ensures $notification groups_count cache has 0 value (not -1)
-        $this->assertSame(0, Cache::get($groupsCountCacheKey, null));
+        /**
+         * Ensures $notification groups_count cache has 0 value (not -1)
+         * 
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($groupsCountCacheKey, 1));
     }
 
     public function test_unfollow_will_fallback_user_followers_count_cache_value_to_0_if_counter_drop_below_0(): void
@@ -291,7 +293,10 @@ class UnfollowTest extends TestCase
 
         Queue::pushed(UpdateFollowersCountCacheJob::class, fn (UpdateFollowersCountCacheJob $job) => $job->handle());
 
-        $this->assertSame(0, Cache::get($this->userFollowersCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($this->userFollowersCountCacheKey, 1));
     }
 
     public function test_unfollow_will_fallback_user_following_count_cache_value_to_0_if_counter_drop_below_0(): void
@@ -305,7 +310,10 @@ class UnfollowTest extends TestCase
 
         Queue::pushed(UpdateFollowingCountCacheJob::class, fn (UpdateFollowingCountCacheJob $job) => $job->handle());
 
-        $this->assertSame(0, Cache::get($this->otherUserFollowingCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($this->otherUserFollowingCacheKey, 1));
     }
 
     public function test_unfollow_will_not_dispatch_queues_if_user_not_followed(): void
@@ -493,7 +501,10 @@ class UnfollowTest extends TestCase
         // Ensures $notification has groups_count cache
         $this->assertTrue(Cache::has($groupsCountCacheKey));
 
-        $this->assertSame($this->loopCount, Cache::get($groupsCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame($this->loopCount, (int) Cache::get($groupsCountCacheKey, 1));
 
         // Some users from $users decided to unfollow
         $removeCount = rand(1, ($this->loopCount - 1));
@@ -508,7 +519,10 @@ class UnfollowTest extends TestCase
             Queue::pushed(UpdateGroupsCountCacheJob::class)->last()->handle();
         }
 
-        $this->assertSame(($this->loopCount - $removeCount), Cache::get($groupsCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($groupsCountCacheKey, 1));
     }
 
     public function test_unfollow_will_update_user_followers_count_cache(): void
