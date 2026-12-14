@@ -39,8 +39,6 @@ class PostCache
                     return Cache::remember($cacheKey, $cacheDuration, function () use ($uuid): false|Post {
                                 $post = Post::withTrashed()->where('uuid', $uuid)->first();
 
-                                logger('[Process ' . getmypid() . '] created post cache');
-
                                 return $post ?? false;
                             });
                 } catch (Exception $e) {
