@@ -29,23 +29,28 @@ class IndexController extends Controller
                     )
                     ->leftJoin('notification_user', 'notifications.id', '=', 'notification_user.notification_id')
                     ->with([
-                        'users' => function ($query) {
+                        'post' => function ($query) {
                             $query->select(
-                                'users.id',
-                                'users.username',
-                                'users.name',
-                                'notification_user.id AS activity_id',
-                                'notification_user.created_at AS activity_created_at'
-                            )
-                            ->latest('notification_user.created_at')
-                            ->limit(5);
+                                'posts.id',
+                                'posts.uuid',
+                                'posts.body',
+                                'posts.gallery',
+                                'posts.disk'
+                            );
+                        },
+                        'users' => function ($query) {
+                            $query->select('users.id', 'users.username', 'users.name')
+                                ->latest('notification_user.created_at')
+                                ->latest('notification_user.id')
+                                ->limit(5);
                         }
                     ])
                     ->where('notifications.user_id', $request->user()->id)
+                    ->whereNotNull('notification_user.id')
                     ->orderBy('last_activity_at', 'DESC')
                     ->orderBy('last_activity_id', 'DESC')
                     ->groupBy('notifications.id', 'notification_user.notification_id')
-                    ->cursorPaginate();
+                    ->cursorPaginate(20);
 
         if ($pagination->isNotEmpty()) {
             /**
