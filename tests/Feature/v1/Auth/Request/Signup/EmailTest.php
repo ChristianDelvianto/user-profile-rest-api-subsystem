@@ -48,24 +48,6 @@ class EmailTest extends TestCase
     }
 
     // Laravel will trim the spaces
-    public function test_email_input_is_valid_although_the_value_has_spaces_at_the_end(): void
-    {
-        $email = $this->email . '  ';
-
-        $this->postJson(route('api.v1.auth.signup'), [
-                'username' => $this->username,
-                'name' => $this->name,
-                'email' => $email,
-                'password' => $this->password,
-                'password_confirmation' => $this->password
-            ])
-            ->assertNoContent();
-
-        $this->assertDatabaseMissing(User::class, ['email' => $email])
-            ->assertDatabaseHas(User::class, ['email' => trim($email)]);
-    }
-
-    // Laravel will trim the spaces
     public function test_email_input_is_valid_although_the_value_has_spaces_at_the_begininng_and_the_end(): void
     {
         $email = '  ' . $this->email . '  ';
@@ -83,6 +65,47 @@ class EmailTest extends TestCase
             ->assertDatabaseHas(User::class, ['email' => trim($email)]);
     }
 
+    // Laravel will trim the spaces
+    public function test_email_input_is_valid_although_the_value_has_spaces_at_the_end(): void
+    {
+        $email = $this->email . '  ';
+
+        $this->postJson(route('api.v1.auth.signup'), [
+                'username' => $this->username,
+                'name' => $this->name,
+                'email' => $email,
+                'password' => $this->password,
+                'password_confirmation' => $this->password
+            ])
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing(User::class, ['email' => $email])
+            ->assertDatabaseHas(User::class, ['email' => trim($email)]);
+    }
+
+    public function test_email_input_is_valid_although_the_value_reached_254_character_length(): void
+    {
+        $limit = 254;
+        $emailSuffix = '@example.com';
+        $characterLength = $limit - strlen($emailSuffix);
+
+        $email = str_repeat('a', $characterLength);
+        $email .= $emailSuffix;
+
+        $this->assertTrue(strlen($email) === $limit);
+
+        $this->postJson(route('api.v1.auth.signup'), [
+                'username' => $this->username,
+                'name' => $this->name,
+                'email' => $email,
+                'password' => $this->password,
+                'password_confirmation' => $this->password
+            ])
+            ->assertNoContent();
+
+        $this->assertDatabaseHas(User::class, ['email' => $email]);
+    }
+
     public function test_email_input_is_valid_if_the_value_is_a_valid_email(): void
     {
         $this->postJson(route('api.v1.auth.signup'), [
@@ -97,34 +120,7 @@ class EmailTest extends TestCase
         $this->assertDatabaseHas(User::class, ['email' => $this->email]);
     }
 
-    public function test_email_input_is_valid_if_the_value_is_a_valid_email_although_with_max_character_length(): void
-    {
-        $limit = 255;
-        $email = '';
-        $emailSuffix = '@example.com';
-        $characterLength = $limit - strlen($emailSuffix);
-
-        for ($index = 0; $index < $characterLength; $index++) {
-            $email .= 'a';
-        }
-
-        $email .= $emailSuffix;
-
-        $this->assertTrue(strlen($email) === 255);
-
-        $this->postJson(route('api.v1.auth.signup'), [
-                'username' => $this->username,
-                'name' => $this->name,
-                'email' => $email,
-                'password' => $this->password,
-                'password_confirmation' => $this->password
-            ])
-            ->assertNoContent();
-
-        $this->assertDatabaseHas(User::class, ['email' => $email]);
-    }
-
-    public function test_email_input_must_be_unique(): void
+    public function test_email_input_throws_422_error_if_email_already_exists(): void
     {
         $user = User::factory()->create();
 
@@ -138,7 +134,7 @@ class EmailTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrorFor('email');
 
-        // The uppercase version will pass (Unless we set specific rules)
+        // The uppercase version will pass (Unless we set specific rules with the database)
         $this->postJson(route('api.v1.auth.signup'), [
                 'username' => $this->username,
                 'name' => $this->name,
@@ -163,13 +159,9 @@ class EmailTest extends TestCase
 
     public function test_email_input_throws_422_error_if_the_value_has_character_length_more_than_255(): void
     {
-        $email = '';
         $characterLength = 256;
 
-        for ($index = 0; $index < $characterLength; $index++) {
-            $email .= 'a';
-        }
-
+        $email = str_repeat('a', $characterLength);
         $email .= '@example.com';
 
         $this->postJson(route('api.v1.auth.signup'), [

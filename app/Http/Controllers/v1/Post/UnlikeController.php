@@ -13,10 +13,13 @@ class UnlikeController extends Controller
 {
     /**
      * Handle the incoming request.
+     * 
+     * Note:
+     * $post below is a cached post. (See `routes/models.php`)
      */
     public function __invoke(Request $request, Post $post): JsonResponse
     {
-        // Please read LikeController.php for explanation why we returning successful response when post deleted
+        // Please read LikeController.php for explanation why we return successful response when post deleted
         if ($post->trashed()) {
             return response()->json(null, 204);
         }

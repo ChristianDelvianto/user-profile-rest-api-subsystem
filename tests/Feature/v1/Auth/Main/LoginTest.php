@@ -92,12 +92,12 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($this->user, 'web');
     }
 
-    public function test_login_throws_429_error_if_attempts_failed_more_than_X_times(): void
+    public function test_login_throws_429_error_if_attempts_failed_more_than_5_times(): void
     {
         // We will enable throttleWithRedis for this test
         $this->withMiddleware(ThrottleRequestsWithRedis::class);
 
-        $maxAttempts = config('custom.throttle.api.v1.login.max_attempts');
+        $maxAttempts = config('custom.throttle.api.v1.login.max_attempts'); // 5 (See config/custom/throttle.php)
 
         $loginLimiter = app(LoginRateLimiter::class);
 

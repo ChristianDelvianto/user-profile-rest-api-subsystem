@@ -32,7 +32,7 @@ class CheckTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_check_route_requires_authentication(): void
+    public function test_check_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->getJson(route('api.v1.auth.check'))
             ->assertUnauthorized();

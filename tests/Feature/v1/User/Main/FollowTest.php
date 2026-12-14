@@ -94,7 +94,7 @@ class FollowTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_follow_route_requires_authentication(): void
+    public function test_follow_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
             ->assertUnauthorized();
