@@ -98,7 +98,7 @@ class PostFactory extends Factory
                 'height_dimension' => rand(400, 1280),
                 'width_dimension' => rand(400, 1280),
                 'thumbnail_name' => $isImage === 1 ? null : 'thumbnail_' . time() . ".{$extension}",
-                'file_name' => 'test_file_' . time() . ".{$extension}"
+                'file_name' => 'test_file_' . time() . '_' . Str::random(8) . ".{$extension}"
             ]);
         }
 
@@ -125,7 +125,7 @@ class PostFactory extends Factory
                 'height_dimension' => rand(400, 1280),
                 'width_dimension' => rand(400, 1280),
                 'thumbnail_name' => null, // For video only
-                'file_name' => 'test_file_' . time() . ".{$extension}"
+                'file_name' => 'test_file_' . time() . '_' . Str::random(8) . ".{$extension}"
             ]);
         }
 
@@ -148,11 +148,11 @@ class PostFactory extends Factory
                 'extension' => $extension,
                 'type' => 'video',
                 'mime_type' => "video/{$extension}",
-                'duration' => rand(5, 60), // Max 60 seconds
+                'duration' => rand(5, 60), // Min 5 seconds and max 60 seconds
                 'height_dimension' => rand(400, 1280),
                 'width_dimension' => rand(400, 1280),
                 'thumbnail_name' => 'thumbnail_' . time() . ".{$extension}",
-                'file_name' => 'test_file_' . time() . ".{$extension}"
+                'file_name' => 'test_file_' . time() . '_' . Str::random(8) . ".{$extension}"
             ]);
         }
 
