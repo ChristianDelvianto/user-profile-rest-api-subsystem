@@ -69,6 +69,18 @@ class EmailTest extends TestCase
             ->assertJsonValidationErrorFor('email');
     }
 
+    public function test_email_input_throws_422_error_if_no_users_related_to_the_email(): void
+    {
+        $email = 'no_user@example.com';
+
+        $this->postJson(route('api.v1.auth.login'), [
+                'email' => $email,
+                'password' => $this->password
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrorFor('email');
+    }
+
     public function test_email_input_throws_422_error_if_the_value_is_an_array(): void
     {
         $this->postJson(route('api.v1.auth.login'), [
@@ -120,16 +132,6 @@ class EmailTest extends TestCase
 
         $this->postJson(route('api.v1.auth.login'), [
                 'email' => $email,
-                'password' => $this->password
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('email');
-    }
-
-    public function test_email_input_throws_422_error_if_no_user_record_related_to_the_email(): void
-    {
-        $this->postJson(route('api.v1.auth.login'), [
-                'email' => 'no_user@example.com',
                 'password' => $this->password
             ])
             ->assertUnprocessable()
