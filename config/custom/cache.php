@@ -1,6 +1,28 @@
 <?php
 
 return [
+    /**
+     * Note:
+     * 
+     * Considering most common HTTP timeout,
+     * the calculation for 'max_attempts' and 'retry_interval' must be below 60 seconds
+     */
+    'lock' => [
+        /**
+         * How long the lock remains valid after being acquired, before it automatically expires.
+         */
+        'lock_duration' => 10, // In seconds
+
+        /**
+         * Maximum number of attempts to acquire the lock before giving up.
+         */
+        'max_attempts' => 5,
+
+        /**
+         * Number of seconds to wait between consecutive lock acquisition attempts.
+         */
+        'retry_interval' => 3, // In seconds
+    ],
     'notification' => [
         /**
          * When a user trigger an action that put them into grouped notification,
