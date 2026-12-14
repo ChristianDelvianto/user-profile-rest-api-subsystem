@@ -133,6 +133,9 @@ class PostImageGalleryTest extends TestCase
                         ->concurrency($concurrencyCount)
                         ->send();
 
+            // Ensure that all expected requests produced a result.
+            $this->assertCount($concurrencyCount, $responses);
+
             foreach ($responses as $response) {
                 $this->assertSame(200, $response->status());
             }
