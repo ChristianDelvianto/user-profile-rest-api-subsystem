@@ -48,8 +48,9 @@ class PostCache
                 }
             }
 
+            // Wait before recheck $post cache again
             if ($attempt < $maxAttempts) {
-                usleep(random_int(1_000_000, 2_000_000));
+                sleep(rand(2, 3));
             }
         }
 
