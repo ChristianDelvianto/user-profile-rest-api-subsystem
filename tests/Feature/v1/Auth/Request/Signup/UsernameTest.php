@@ -93,11 +93,7 @@ class UsernameTest extends TestCase
 
     public function test_username_input_is_valid_although_the_value_reached_max_character_length(): void
     {
-        $username = '';
-
-        for ($index = 0; $index < $this->userUsernameMaxLength; $index++) {
-            $username .= 'a';
-        }
+        $username = str_repeat('a', $this->userUsernameMaxLength);
 
         $this->assertTrue(strlen($username) === $this->userUsernameMaxLength);
 
@@ -149,25 +145,6 @@ class UsernameTest extends TestCase
         }
     }
 
-    public function test_username_input_must_be_unique(): void
-    {
-        User::factory()->create(['username' => $this->username]);
-
-        $username = strtoupper($this->username);
-
-        $this->postJson(route('api.v1.auth.signup'), [
-                'username' => $username,
-                'name' => $this->name,
-                'email' => $this->email,
-                'password' => $this->password,
-                'password_confirmation' => $this->password
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('username');
-
-        $this->assertDatabaseCount(User::class, 1); // The user we created with factory
-    }
-
     public function test_username_input_throws_422_error_if_no_key_for_the_input(): void
     {
         $this->postJson(route('api.v1.auth.signup'), [
@@ -183,11 +160,8 @@ class UsernameTest extends TestCase
     public function test_username_input_throws_422_error_if_the_value_has_character_length_less_than_X(): void
     {
         $limit = $this->userUsernameMinLength - 1;
-        $username = '';
 
-        for ($index = 0; $index < $limit; $index++) {
-            $username .= 'a';
-        }
+        $username = str_repeat('a', $limit);
 
         $this->assertTrue(strlen($username) < $this->userUsernameMinLength);
 
@@ -205,11 +179,8 @@ class UsernameTest extends TestCase
     public function test_username_input_throws_422_error_if_the_value_has_character_length_more_than_X(): void
     {
         $limit = $this->userUsernameMaxLength + 1;
-        $username = '';
 
-        for ($index = 0; $index < $limit; $index++) {
-            $username .= 'a';
-        }
+        $username = str_repeat('a', $limit);
 
         $this->assertTrue(strlen($username) > $this->userUsernameMaxLength);
 
@@ -306,5 +277,26 @@ class UsernameTest extends TestCase
                 ->assertUnprocessable()
                 ->assertJsonValidationErrorFor('username');
         }
+    }
+
+    public function test_username_input_throws_422_error_if_username_already_exists(): void
+    {
+        // Create a user with $username
+        User::factory()->create(['username' => $this->username]);
+
+        // We uppercase the original $username
+        $username = strtoupper($this->username);
+
+        $this->postJson(route('api.v1.auth.signup'), [
+                'username' => $username,
+                'name' => $this->name,
+                'email' => $this->email,
+                'password' => $this->password,
+                'password_confirmation' => $this->password
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrorFor('username');
+
+        $this->assertDatabaseCount(User::class, 1); // The user we created with factory
     }
 }
