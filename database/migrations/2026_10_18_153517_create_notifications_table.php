@@ -23,9 +23,15 @@ return new class extends Migration
 
             // Indexes
             $table->unique('uuid');
-            $table->index('user_id');
             $table->index(['user_id', 'type', 'created_at']); // For creating new grouped notification
-            $table->index(['created_at', 'groups_count'], 'idx_hourly_cron_clean_up'); // For cron cleanup job (Every X minutes; We will delete the notifications that have groups_count = 0)
+
+            /**
+             * For cron cleanup job:
+             * 
+             * 1. Every X minutes we will delete the notifications that have groups_count = 0
+             * 2. Monthly notification delete
+             */
+            $table->index(['created_at']);
         });
 
         // Add the non-negative constraint
