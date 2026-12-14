@@ -140,7 +140,7 @@ class LikeTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_like_route_requires_authentication(): void
+    public function test_like_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
             ->assertUnauthorized();
@@ -444,7 +444,7 @@ class LikeTest extends TestCase
         $this->assertTrue(Cache::has($this->postCacheKey));
     }
 
-    public function test_like_will_update_notifications_groups_count_cache(): void
+    public function test_like_will_update_notifications_groups_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
@@ -481,7 +481,7 @@ class LikeTest extends TestCase
         $this->assertSame($this->loopCount, (int) Cache::get($groupsCountCacheKey, 0));
     }
 
-    public function test_like_will_update_post_likes_count_cache(): void
+    public function test_like_will_update_post_likes_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
@@ -501,7 +501,7 @@ class LikeTest extends TestCase
         $this->assertSame($this->loopCount, (int) Cache::get($this->postLikesCountCacheKey, 0));
     }
 
-    public function test_like_will_update_user_notifications_count_cache(): void
+    public function test_like_will_update_user_notifications_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
