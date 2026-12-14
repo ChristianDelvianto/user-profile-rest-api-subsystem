@@ -26,20 +26,16 @@ class EmailTest extends TestCase
         $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
     }
 
-    public function test_email_input_is_valid_although_the_value_reached_max_character_length(): void
+    public function test_email_input_is_valid_although_the_value_reached_254_character_length(): void
     {
-        $limit = 255;
-        $email = '';
-        $emailSuffix = '@example.com';
+        $limit = 254;
+        $emailSuffix = '@gmail.com';
         $characterLength = $limit - strlen($emailSuffix);
 
-        for ($index = 0; $index < $characterLength; $index++) {
-            $email .= 'a';
-        }
-
+        $email = str_repeat('a', $characterLength);
         $email .= $emailSuffix;
 
-        $this->assertTrue(strlen($email) === 255);
+        $this->assertTrue(strlen($email) === $limit);
 
         // Create custom user with special email
         $user = User::factory()->create(['email' => $email]);
@@ -113,16 +109,14 @@ class EmailTest extends TestCase
             ->assertUnprocessable();
     }
 
-    public function test_email_input_throws_422_error_if_the_value_has_character_length_more_than_255(): void
+    public function test_email_input_throws_422_error_if_the_value_has_character_length_more_than_254(): void
     {
-        $email = '';
-        $characterLength = 256;
+        $limit = 255;
+        $emailSuffix = '@gmail.com';
+        $characterLength = $limit - strlen($emailSuffix);
 
-        for ($index = 0; $index < $characterLength; $index++) {
-            $email .= 'a';
-        }
-
-        $email .= '@example.com';
+        $email = str_repeat('a', $characterLength);
+        $email .= $emailSuffix;
 
         $this->postJson(route('api.v1.auth.login'), [
                 'email' => $email,
