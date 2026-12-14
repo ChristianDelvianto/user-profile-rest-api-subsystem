@@ -35,8 +35,9 @@ class NameTest extends TestCase
         $this->userNameMinLength = config('custom.user.name.min_length');
     }
 
-    public function test_name_input_allow_duplicates(): void
+    public function test_name_input_is_valid_although_the_value_has_similar_users_already_has_same_exact_name(): void
     {
+        // We create a user with similar name
         $user = User::factory()->has(UserStat::factory(), 'stats')->create(['name' => $this->name]);
 
         $this->postJson(route('api.v1.auth.signup'), [
@@ -69,6 +70,23 @@ class NameTest extends TestCase
     }
 
     // Laravel will trim the spaces
+    public function test_name_input_is_valid_although_the_value_has_spaces_at_the_beginning_and_the_end(): void
+    {
+        $name = '  ' . $this->name . ' ';
+
+        $this->postJson(route('api.v1.auth.signup'), [
+                'username' => $this->username,
+                'name' => $name,
+                'email' => $this->email,
+                'password' => $this->password,
+                'password_confirmation' => $this->password
+            ])
+            ->assertNoContent();
+
+        $this->assertDatabaseHas(User::class, ['name' => trim($name)]);
+    }
+
+    // Laravel will trim the spaces
     public function test_name_input_is_valid_although_the_value_has_spaces_at_the_end(): void
     {
         $name = $this->name . '  ';
@@ -85,30 +103,9 @@ class NameTest extends TestCase
         $this->assertDatabaseHas(User::class, ['name' => trim($name)]);
     }
 
-    // Laravel will trim the spaces
-    public function test_name_input_is_valid_although_the_value_has_spaces_at_the_begininng_and_the_end(): void
-    {
-        $name = '  ' . $this->name . ' ';
-
-        $this->postJson(route('api.v1.auth.signup'), [
-                'username' => $this->username,
-                'name' => $name,
-                'email' => $this->email,
-                'password' => $this->password,
-                'password_confirmation' => $this->password
-            ])
-            ->assertNoContent();
-
-        $this->assertDatabaseHas(User::class, ['name' => trim($name)]);
-    }
-
     public function test_name_input_is_valid_although_the_value_reached_max_character_length(): void
     {
-        $name = '';
-
-        for ($index = 0; $index < $this->userNameMaxLength; $index++) {
-            $name .= 'a';
-        }
+        $name = str_repeat('a', $this->userNameMaxLength);
 
         $this->assertTrue(strlen($name) === $this->userNameMaxLength);
 
@@ -185,14 +182,11 @@ class NameTest extends TestCase
             ->assertJsonValidationErrorFor('name');
     }
 
-    public function test_name_input_throws_422_error_if_the_value_has_character_length_less_than_X(): void
+    public function test_name_input_throws_422_error_if_the_value_has_character_length_less_than_2(): void
     {
         $limit = $this->userNameMinLength - 1;
-        $name = '';
 
-        for ($index = 0; $index < $limit; $index++) {
-            $name .= 'a';
-        }
+        $name = str_repeat('a', $limit);
 
         $this->assertTrue(strlen($name) < $this->userNameMinLength);
 
@@ -210,11 +204,8 @@ class NameTest extends TestCase
     public function test_name_input_throws_422_error_if_the_value_has_character_length_more_than_255(): void
     {
         $limit = $this->userNameMaxLength + 1;
-        $name = '';
 
-        for ($index = 0; $index < $limit; $index++) {
-            $name .= 'a';
-        }
+        $name = str_repeat('a', $limit);
 
         $this->assertTrue(strlen($name) > $this->userNameMaxLength);
 
