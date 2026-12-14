@@ -40,7 +40,7 @@ class LogoutTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_logout_route_requires_authentication(): void
+    public function test_logout_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->postJson(route('api.v1.auth.logout'))
             ->assertUnauthorized();
