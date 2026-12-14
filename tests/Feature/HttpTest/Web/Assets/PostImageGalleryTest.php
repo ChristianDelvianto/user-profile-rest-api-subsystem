@@ -7,15 +7,11 @@ use App\Models\Post;
 use App\Models\PostStat;
 use App\Models\User;
 use App\Models\UserStat;
-use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Client\Batch;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Concurrency;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
@@ -47,7 +43,7 @@ class PostImageGalleryTest extends TestCase
 
     public function test_image_access_from_10000_concurrent_requests_will_only_query_post_model_once(): void
     {
-        $concurrencyCount = 50;
+        $concurrencyCount = 10000;
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
         $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
@@ -86,6 +82,9 @@ class PostImageGalleryTest extends TestCase
             ->concurrency($concurrencyCount)
             ->send();
 
+            /**
+             * See AppServiceProvider for more detail
+             */
             $this->assertSame(1, (int) Redis::get($postQueryCountCacheKey));
         } finally {
             $storage->deleteDirectory($postDirectoryPath);
