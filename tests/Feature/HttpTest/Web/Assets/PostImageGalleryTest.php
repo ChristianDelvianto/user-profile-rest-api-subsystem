@@ -118,18 +118,24 @@ class PostImageGalleryTest extends TestCase
             // Initialize the cache
             Redis::set($postQueryCountCacheKey, 0);
 
-            Http::batch(function (Batch $batch) use ($concurrencyCount, $post, $postQueryCountCacheKey, $url) {
-                for ($index = 0; $index < $concurrencyCount; $index++) {
-                    $batch->as(($index + 1))
-                        ->withHeaders([
-                            'X-Test-Run' => $post->uuid,
-                            'X-Cache-Key' => $postQueryCountCacheKey
-                        ])
-                        ->get($url);
-                }
-            })
-            ->concurrency($concurrencyCount)
-            ->send();
+            $this->assertEquals(1, Redis::exists($postQueryCountCacheKey));
+
+            $responses = Http::batch(function (Batch $batch) use ($concurrencyCount, $post, $postQueryCountCacheKey, $url) {
+                            for ($index = 0; $index < $concurrencyCount; $index++) {
+                                $batch->as(($index + 1))
+                                    ->withHeaders([
+                                        'X-Test-Run' => $post->uuid,
+                                        'X-Cache-Key' => $postQueryCountCacheKey
+                                    ])
+                                    ->get($url);
+                            }
+                        })
+                        ->concurrency($concurrencyCount)
+                        ->send();
+
+            foreach ($responses as $response) {
+                $this->assertSame(200, $response->status());
+            }
 
             $this->assertSame(1, (int) Redis::get($postQueryCountCacheKey));
         } finally {
