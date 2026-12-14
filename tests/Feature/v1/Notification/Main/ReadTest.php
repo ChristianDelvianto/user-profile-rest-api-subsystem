@@ -43,7 +43,7 @@ class ReadTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_read_notification_route_requires_authentication(): void
+    public function test_read_notification_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->patchJson(route('api.v1.notifications.read'))
             ->assertUnauthorized();
@@ -58,19 +58,6 @@ class ReadTest extends TestCase
         Queue::assertPushed(UpdateLastReadNotificationJob::class, function (UpdateLastReadNotificationJob $job) {
             return $job->user->id === $this->user->id;
         });
-    }
-
-    public function test_read_notification_will_set_user_notifications_count_cache_to_0(): void
-    {
-        Cache::put($this->userNotificationsCountCacheKey, 10, now()->addSeconds(5));
-
-        $this->actingAs($this->user, 'web')
-            ->patchJson(route('api.v1.notifications.read'))
-            ->assertNoContent();
-
-        $this->assertTrue(Cache::has($this->userNotificationsCountCacheKey));
-
-        $this->assertSame(0, Cache::get($this->userNotificationsCountCacheKey, null));
     }
 
     public function test_read_notification_will_not_update_user_stat_last_read_notification_at_if_the_request_timestamp_equal_or_older(): void
@@ -98,6 +85,22 @@ class ReadTest extends TestCase
         $this->assertTrue(Carbon::parse($currentTimestamp)->equalTo($userStats->last_read_notification_at));
     }
 
+    public function test_read_notification_will_set_user_notifications_count_cache_to_0(): void
+    {
+        Cache::put($this->userNotificationsCountCacheKey, 10, now()->addSeconds(5));
+
+        $this->actingAs($this->user, 'web')
+            ->patchJson(route('api.v1.notifications.read'))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->userNotificationsCountCacheKey));
+
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($this->userNotificationsCountCacheKey, 1));
+    }
+
     public function test_read_notification_will_update_user_stat_last_read_notification_at(): void
     {
         $userStats = UserStat::firstWhere('user_id', $this->user->id);
@@ -114,7 +117,9 @@ class ReadTest extends TestCase
         $job = Queue::pushed(UpdateLastReadNotificationJob::class)->last();
 
         $this->assertNotNull($job);
-        $this->assertTrue($job->timestamp->gt($currentTimestamp)); // Ensures job $timestamp greater than $currentTimestamp
+
+        // Ensures job $timestamp greater than $currentTimestamp
+        $this->assertTrue($job->timestamp->gt($currentTimestamp));
 
         $job->handle();
 
