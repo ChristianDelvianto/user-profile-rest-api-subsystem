@@ -49,7 +49,7 @@ class SignupRequest extends FormRequest
                 'required',
                 'string',
                 'email',
-                'max:255',
+                'max:254',
                 'unique:users,email'
             ],
             'password' => [

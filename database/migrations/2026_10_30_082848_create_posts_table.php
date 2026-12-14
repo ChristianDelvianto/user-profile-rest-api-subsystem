@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PostDisk;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +17,7 @@ return new class extends Migration
             $table->uuid();
             $table->text('body')->nullable();
             $table->json('gallery');
-            $table->string('disk')->default('local');
+            $table->string('disk')->default(PostDisk::Local->value);
             $table->foreignId('user_id')->constrained('users', 'id')->cascadeOnDelete();
             $table->timestamps();
             $table->softDeletes();

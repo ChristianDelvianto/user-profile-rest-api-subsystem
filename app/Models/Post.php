@@ -69,6 +69,7 @@ class Post extends Model
     {
         return [
             'gallery' => 'array',
+            'created_at' => 'datetime',
         ];
     }
 

@@ -1,6 +1,28 @@
 <?php
 
 return [
+    /**
+     * Note:
+     * 
+     * Considering most common HTTP timeout,
+     * the calculation for 'max_attempts' and 'retry_interval' must be below 60 seconds
+     */
+    'lock' => [
+        /**
+         * How long the lock remains valid after being acquired, before it automatically expires.
+         */
+        'lock_duration' => 10, // In seconds
+
+        /**
+         * Maximum number of attempts to acquire the lock before giving up.
+         */
+        'max_attempts' => 5,
+
+        /**
+         * Number of seconds to wait between consecutive lock acquisition attempts.
+         */
+        'retry_interval' => 3, // In seconds
+    ],
     'notification' => [
         /**
          * When a user trigger an action that put them into grouped notification,
@@ -27,15 +49,20 @@ return [
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
         /**
-         * Use case:
+         * Use cases:
          * 1. Job / Queue
          * 2. Cron
-         * 3. Cache keys
           */
         'pattern' => [
             /** Replace * with notification's uuid */
             'groups_count' => 'notification:*:groups_count',
         ]
+    ],
+
+    'post' => [
+        'ttl_duration' => (60 * 60) * 24, // In seconds
+
+        'pattern' => 'post:*' // Replace * with post's uuid
     ],
 
     'post_stat' => [
@@ -51,10 +78,9 @@ return [
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
         /**
-         * Use case:
+         * Use cases:
          * 1. Job / Queue
          * 2. Cron
-         * 3. Cache keys
          */
         'pattern' => [ /** Replace * with user's id */
             'followers_count' => 'user_stat:*:followers_count',
@@ -62,6 +88,8 @@ return [
             'following_count' => 'user_stat:*:following_count',
 
             'notifications_count' => 'user_stat:*:notifications_count',
+
+            'last_read_notification_at' => 'user_stat:*:last_read_notification_at'
         ]
     ]
 ];
