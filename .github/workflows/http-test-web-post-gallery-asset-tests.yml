@@ -115,4 +115,4 @@ jobs:
             ready=1
           fi
 
-          php artisan test tests/Feature/HttpTest/Web/Assets/PostImageGalleryTest.php
+          php artisan test tests/Feature/HttpTest/Web/Assets/PostGalleryTest.php
