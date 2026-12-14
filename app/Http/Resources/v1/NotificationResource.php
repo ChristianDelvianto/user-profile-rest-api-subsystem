@@ -17,13 +17,12 @@ class NotificationResource extends JsonResource
         return [
             'uuid' => $this->uuid,
             'type' =>  $this->type,
-            'groups_count' => $this->groups_count,
+            'groups_count' => (int) $this->groups_count,
             'data' => $this->data,
-            'created_at' => $this->created_at->getTimestamp(),
-            'last_activity_id' => $this->whenHas('last_activity_id'),
             'last_activity_at' => $this->whenHas('last_activity_at', $this->last_activity_at->getTimestamp()),
-            'is_read' => $this->whenHas('is_read'),
-            'users' => $this->whenLoaded('users', UserResource::collection($this->users))
+            'is_read' => $this->whenHas('is_read', $this->is_read),
+            'post' => $this->when(isset($this->post), PostResource::make($this->post)),
+            'users' => $this->when(isset($this->users), UserResource::collection($this->users))
         ];
     }
 }
