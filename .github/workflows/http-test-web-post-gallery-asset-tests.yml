@@ -1,4 +1,4 @@
-name: Simulate Http Test - Web Assets Post Image Tests
+name: Simulate Http Test - Web Post Gallery Asset Tests
 
 on:
   pull_request:
