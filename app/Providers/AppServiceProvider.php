@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -11,7 +15,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        if ($this->app->environment('testing')) {
+            DB::listen(function (QueryExecuted $query): void {
+                // For tests\Feature\HttpTest\Web\Assets\PostImageGalleryTest.php
+                if (str_contains($query->sql, 'select')
+                    && str_contains($query->sql, 'posts')
+                    && str_contains($query->sql, 'uuid')
+                ) {
+                    $testHeader = request()->header('X-Test-Run', null);
+                    $testCacheKey = request()->header('X-Cache-Key', null);
+
+                    if (isset($testHeader) && Str::isUuid($testHeader) && isset($testCacheKey)) {
+                        if (Redis::exists($testCacheKey)) {
+                            Redis::incr($testCacheKey);
+                        }
+                    }
+                }
+            });
+        }
     }
 
     /**
