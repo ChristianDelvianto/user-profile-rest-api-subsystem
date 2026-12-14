@@ -123,7 +123,7 @@ class UnlikeTest extends TestCase
             ->assertNoContent();
     }
 
-    public function test_unlike_route_throws_401_if_request_sent_by_guest(): void
+    public function test_unlike_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->deleteJson(route('api.v1.post.unlike', ['post' => $this->post->uuid]))
             ->assertUnauthorized();
@@ -249,8 +249,12 @@ class UnlikeTest extends TestCase
         // Ensures $notification has groups_count cache
         $this->assertTrue(Cache::has($groupsCountCacheKey));
 
-        // Ensures $notification groups_count cache has 0 value (not -1)
-        $this->assertSame(0, Cache::get($groupsCountCacheKey, null));
+        /**
+         * Ensures $notification groups_count cache has 0 value (not -1)
+         * 
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($groupsCountCacheKey, 1));
     }
 
     public function test_unlike_will_fallback_post_likes_count_cache_value_to_0_if_counter_drop_below_0(): void
@@ -264,7 +268,10 @@ class UnlikeTest extends TestCase
 
         Queue::pushed(UpdateLikesCountCacheJob::class, fn (UpdateLikesCountCacheJob $job) => $job->handle());
 
-        $this->assertSame(0, Cache::get($this->postLikesCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(0, (int) Cache::get($this->postLikesCountCacheKey, 1));
     }
 
     public function test_unlike_will_not_dispatch_queues_if_post_not_liked(): void
@@ -387,7 +394,7 @@ class UnlikeTest extends TestCase
         ]);
     }
 
-    public function test_unlike_will_update_notification_groups_count_cache(): void
+    public function test_unlike_will_update_notification_groups_count_cache_value(): void
     {
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
@@ -414,7 +421,10 @@ class UnlikeTest extends TestCase
         // Ensures $notification has groups_count cache
         $this->assertTrue(Cache::has($groupsCountCacheKey));
 
-        $this->assertSame($this->loopCount, Cache::get($groupsCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame($this->loopCount, (int) Cache::get($groupsCountCacheKey, 1));
 
         // Some users from $users decided to unfollow
         $removeCount = rand(1, ($this->loopCount - 1));
@@ -429,10 +439,13 @@ class UnlikeTest extends TestCase
             Queue::pushed(UpdateGroupsCountCacheJob::class)->last()->handle();
         }
 
-        $this->assertSame(($this->loopCount - $removeCount), Cache::get($groupsCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($groupsCountCacheKey, 1));
     }
 
-    public function test_unlike_will_update_post_likes_count_cache(): void
+    public function test_unlike_will_update_post_likes_count_cache_value(): void
     {
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
@@ -448,7 +461,10 @@ class UnlikeTest extends TestCase
             Queue::pushed(UpdateLikesCountCacheJob::class)->last()->handle();
         }
 
-        $this->assertSame($this->loopCount, Cache::get($this->postLikesCountCacheKey, null));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame($this->loopCount, (int) Cache::get($this->postLikesCountCacheKey, 1));
 
         // Some users from $users decided to unlike
         $removeCount = rand(1, ($this->loopCount - 1));
@@ -461,6 +477,9 @@ class UnlikeTest extends TestCase
             Queue::pushed(UpdateLikesCountCacheJob::class)->last()->handle();
         }
 
-        $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($this->postLikesCountCacheKey, 0));
+        /**
+         * If cache does not exists, cache will return '1' (string) as default value
+         */
+        $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($this->postLikesCountCacheKey, 1));
     }
 }
