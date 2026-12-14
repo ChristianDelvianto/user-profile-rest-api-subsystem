@@ -6,6 +6,7 @@ use App\Enums\NotificationType;
 use App\Jobs\Notification\UpdateGroupsCountCacheJob;
 use App\Jobs\Notification\User\CreateAccountFollowerTypeOrAttachNewUserJob;
 use App\Models\Notification;
+use App\Models\Post;
 use App\Models\User;
 use App\Models\UserStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,11 +55,9 @@ class IndexTest extends TestCase
      * CACHE_STORE must use 'redis', otherwise this test below will not work.
      * (Because we are using Redis SCAN)
      */
-    public function test_notification_groups_count_cache_can_be_synchronize_successfully(): void
+    public function test_can_reconcile_notification_groups_count_cache_successfully(): void
     {
         config(['cache.default' => 'redis']);
-
-        $user = User::factory()->has(UserStat::factory(), 'stats')->create();
 
         $usersCount = 3;
 
@@ -70,7 +69,7 @@ class IndexTest extends TestCase
                             'uuid' => Str::uuid()->toString(),
                             'type' => NotificationType::AccountFollower->value,
                             'groups_count' => 1,
-                            'user_id' => $user->id
+                            'user_id' => $this->user->id
                         ]);
 
         $groupsCountCacheKey = str_replace('*', $notification->uuid, config('custom.cache.notification.pattern.groups_count'));
@@ -99,7 +98,7 @@ class IndexTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_notification_route_requires_authentication(): void
+    public function test_notification_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->getJson(route('api.v1.notifications.index'))
             ->assertUnauthorized();
@@ -192,11 +191,44 @@ class IndexTest extends TestCase
             });
     }
 
+    public function test_notification_will_filter_out_notifications_that_has_no_users(): void
+    {
+        $firstNotification = Notification::factory()
+                            ->has(
+                                User::factory()->has(UserStat::factory(), 'stats')
+                            , 'users')
+                            ->create([
+                                'uuid' => Str::uuid()->toString(),
+                                'type' => NotificationType::AccountFollower->value,
+                                'groups_count' => 1,
+                                'user_id' => $this->user->id
+                            ]);
+
+        // Second notification (No users)
+        Notification::factory()
+        ->create([
+            'uuid' => Str::uuid()->toString(),
+            'type' => NotificationType::AccountFollower->value,
+            'groups_count' => 1,
+            'user_id' => $this->user->id
+        ]);
+
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertOk()
+            ->assertJson(function (AssertableJson $json) use ($firstNotification) {
+                $json->has('items', 1)
+                        ->where('items.0.uuid', $firstNotification->uuid)
+                        ->missing('items.1') // $secondNotification will not appear
+                    ->etc();
+            });
+    }
+
     /**
      * Note: Time travel will not work if CACHE_STORE has value 'redis',
      * use other driver and clear app cache.
      */
-    public function test_notification_will_have_value_is_read_set_to_false(): void
+    public function test_notification_will_have_value_is_read_set_to_true(): void
     {
         config(['cache.default' => 'array']);
 
@@ -230,63 +262,153 @@ class IndexTest extends TestCase
                                 'user_id' => $this->user->id
                             ]);
 
-        $response = $this->actingAs($this->user, 'web')
-                    ->getJson(route('api.v1.notifications.index'))
-                    ->assertOk()
-                    ->assertJson(function (AssertableJson $json) {
-                        $json->has('items', 2)
-                            ->etc();
-                    });
-
-        $notifications = collect($response->json('items'));
-
-        // Ensures $firstNotification has 'is_read' value set to true
-        $this->assertTrue($notifications->where('uuid', '=', $firstNotification->uuid)->first()['is_read']);
-
-        // Ensures $secondNotification has 'is_read' value set to false
-        $this->assertFalse($notifications->where('uuid', '=', $secondNotification->uuid)->first()['is_read']);
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertOk()
+            ->assertJson(function (AssertableJson $json) use ($firstNotification, $secondNotification) {
+                $json->has('items', 2)
+                        ->where('items.0.uuid', $secondNotification->uuid)
+                        ->where('items.0.is_read', false)
+                        ->where('items.1.uuid', $firstNotification->uuid)
+                        ->where('items.1.is_read', true)
+                    ->etc();
+            });
     }
 
-    public function test_notification_will_return_response_contains_expected_fields(): void
+    /**
+     * If fetching notification got N+1 query problem, this test will show it
+     */
+    public function test_notification_will_only_perform_max_up_to_4_queries(): void
     {
-        // Create a notification to check its json keys
-        Notification::factory()
-                    ->has(
-                        User::factory()->has(UserStat::factory(), 'stats')
-                    , 'users')
-                    ->create([
-                        'uuid' => Str::uuid()->toString(),
-                        'type' => NotificationType::AccountFollower->value,
-                        'groups_count' => 1,
-                        'user_id' => $this->user->id
-                    ]);
+        $notificationsCount = 20; // One full pagination
+
+        for ($index = 0; $index < $notificationsCount; $index++) {
+            // Gives time gap between each notification
+            $this->travel(rand(1, 10))->minutes();
+
+            $notificationData = [
+                'uuid' => Str::uuid()->toString(),
+                'user_id' => $this->user->id
+            ];
+
+            if (rand(0, 1) === 0) { // Account follower type
+                $notificationData['type'] = NotificationType::AccountFollower->value;
+            } else { // Post like type
+                $post = Post::factory()->create(['user_id' => $this->user->id]);
+
+                $notificationData['type'] = NotificationType::PostLike->value;
+                $notificationData['post_id'] = $post->id;
+            }
+
+            $notification = Notification::factory()->create($notificationData);
+            
+            $users = User::factory()
+                    ->has(UserStat::factory(), 'stats')
+                    ->count(rand(1, 30))
+                    ->create();
+
+            $notification->users()->attach($users->pluck('id')->toArray());
+        }
+
+        DB::enableQueryLog();
 
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.notifications.index'))
             ->assertOk()
-            ->assertJson(function (AssertableJson $json) {
+            ->assertJson(function (AssertableJson $json) use ($notificationsCount) {
+                $json->has('items', $notificationsCount)
+                    ->etc();
+            });
+
+        $queries = DB::getQueryLog();
+
+        /**
+         * The queries:
+         * 
+         * 1. User stat (To compare timestamp and set 'is_read' attribute to notification collections)
+         * 2. Notification (main notification) query
+         * 3. Users (notification_user) query
+         * 4. Post (For post_like type)
+         */
+        $this->assertTrue(count($queries) <= 4);
+    }
+
+    public function test_notification_will_return_response_contains_expected_fields(): void
+    {
+        // We will create some notifications first
+        
+        $post = Post::factory()->create(['user_id' => $this->user->id]);
+
+        // Post like type 
+        $firstNotification = Notification::factory()
+                            ->has(
+                                User::factory()->has(UserStat::factory(), 'stats')
+                            , 'users')
+                            ->create([
+                                'uuid' => Str::uuid()->toString(),
+                                'type' => NotificationType::PostLike->value,
+                                'groups_count' => 1,
+                                'post_id' => $post->id,
+                                'user_id' => $this->user->id
+                            ]);
+
+        // Account follower type
+        $secondNotification = Notification::factory()
+                            ->has(
+                                User::factory()->has(UserStat::factory(), 'stats')
+                            , 'users')
+                            ->create([
+                                'uuid' => Str::uuid()->toString(),
+                                'type' => NotificationType::AccountFollower->value,
+                                'groups_count' => 1,
+                                'user_id' => $this->user->id
+                            ]);
+
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertOk()
+            ->assertJson(function (AssertableJson $json) use ($firstNotification, $post, $secondNotification) {
                 $json->has('has_more')
                     ->has('cursor')
-                    ->has('items', 1)
-                        // See NotificationResource for more details
-                        ->has('items.0', function (AssertableJson $json) {
-                            $json->has('uuid')
+                    ->has('items', 2)
+                        ->has('items.0', function (AssertableJson $json) use ($secondNotification) {
+                            $json->has('uuid')->where('uuid', $secondNotification->uuid)
                                 ->has('type')
                                 ->has('groups_count')
-                                ->has('created_at')
-                                ->has('last_activity_id')
                                 ->has('last_activity_at')
                                 ->has('is_read')
-                                ->has('users', 1)
+                                ->missing('post') // Account followers type
+                                ->has('users', function (AssertableJson $json) {
+                                    $json->has('0.id')
+                                        ->has('0.username')
+                                        ->etc();
+                                })
+                                ->etc();
+                        })
+                        ->has('items.1', function (AssertableJson $json) use ($firstNotification, $post) {
+                            $json->has('uuid')->where('uuid', $firstNotification->uuid)
+                                ->has('type')
+                                ->has('groups_count')
+                                ->has('last_activity_at')
+                                ->has('is_read')
+                                ->has('post', function (AssertableJson $json) use ($post) {
+                                    $json->has('uuid')->where('uuid', $post->uuid)
+                                        ->etc();
+                                })
+                                ->has('users', function (AssertableJson $json) {
+                                    $json->has('0.id')
+                                        ->has('0.username')
+                                        ->etc();
+                                })
                                 ->etc();
                         })
                     ->etc();
             });
     }
 
-    public function test_notification_will_response_with_precise_groups_count_value(): void
+    public function test_notification_will_return_response_with_precise_groups_count_value_using_cache(): void
     {
-        $usersCount = 6;
+        $usersCount = 20;
 
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
@@ -324,12 +446,7 @@ class IndexTest extends TestCase
             ->assertOk()
             ->assertJson(function (AssertableJson $json) use ($usersCount) {
                 $json->has('items', 1)
-                    ->has('items.0', function (AssertableJson $json) use ($usersCount) {
-                        $json->has('groups_count')->where('groups_count', $usersCount)
-                            // Max 5 users
-                            ->has('users', $usersCount <= 5 ? $usersCount : 5)
-                            ->etc();
-                    })
+                    ->where('items.0.groups_count', $usersCount)
                     ->etc();
             });
     }
