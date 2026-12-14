@@ -111,7 +111,7 @@ class UnfollowTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_unfollow_route__throws_401_error_if_request_sent_by_guest(): void
+    public function test_unfollow_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->postJson(route('api.v1.user.unfollow', ['user' => $this->user->id]))
             ->assertUnauthorized();
