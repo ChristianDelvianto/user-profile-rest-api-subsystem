@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Client\Batch;
+use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -22,7 +23,7 @@ use Tests\TestCase;
 /**
  * Note:
  * 
- * - This test use real image file
+ * - This test use real image/video file
  * - For local test, set APP_ENV value to "testing" (Without double quote)
  */
 class PostGalleryTest extends TestCase
@@ -37,6 +38,8 @@ class PostGalleryTest extends TestCase
         parent::setUp();
 
         Cache::flush();
+
+        $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
 
         $this->baseUrl = config('app.url');
     }
