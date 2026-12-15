@@ -17,14 +17,15 @@ The subsystem currently consists of four modules:
 
 - **Authentication:** Cookie-based authentication using Laravel Sanctum `(v1)`.
 - **User Profile:** User profile information and management.
+- **Post Like System:** Like/unlike for post.
 - **Follow System:** Follow/unfollow operations and relationship management.
-- **Notification System:** Asynchronous notification processing and activity aggregation.
+- **Notification (Activities) System:** Asynchronous notification processing and activity aggregation.
 
 ## Engineering Highlights
 
 - **Data Consistency:** Transactional database operations, relationship integrity, and Redis-backed counter synchronization.
 - **Asynchronous Processing:** Queue-driven notification processing and aggregation.
-- **Automated Testing:** Feature and integration tests covering validation, authorization, business logic, edge cases, and concurrent operations.
+- **Automated Testing:** Feature and integration tests covering validation, authorization, cache, business logic, edge cases, and concurrent operations.
 
 ## Tech Stack
 
