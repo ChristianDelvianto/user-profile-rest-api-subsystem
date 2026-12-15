@@ -63,7 +63,7 @@ jobs:
           DB_DATABASE: laravel_test
           DB_USERNAME: laravel_user
           DB_PASSWORD: laravel_password
-        run: php artisan test --coverage-clover=coverage.xml --min=80 tests/Feature/v1
+        run: php artisan test --coverage-clover=coverage.xml --min=80 tests/Feature/App
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5
