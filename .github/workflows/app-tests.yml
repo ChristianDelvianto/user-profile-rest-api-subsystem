@@ -1,4 +1,4 @@
-name: v1 Feature Tests
+name: App Tests
 
 on:
   pull_request:
@@ -44,7 +44,7 @@ jobs:
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_pgsql
-          coverage: xdebug
+          coverage: none
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
@@ -55,7 +55,7 @@ jobs:
       - name: Generate key
         run: php artisan key:generate
 
-      - name: Run v1 feature tests with coverage
+      - name: Run app tests with coverage
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
