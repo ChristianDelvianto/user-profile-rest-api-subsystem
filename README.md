@@ -2,7 +2,7 @@
 
 ![PHP](https://img.shields.io/badge/PHP-8.2-blue)
 ![Laravel](https://img.shields.io/badge/Laravel-12-red)
-[![v1 Feature Tests](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml/badge.svg)](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml)
+[![App Tests](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/app-tests.yml/badge.svg)](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/app-tests.yml)
 [![codecov](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem/graph/badge.svg?token=3YEBEW9KBC)](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem)
 
 <sub>🚧 In Development</sub>
