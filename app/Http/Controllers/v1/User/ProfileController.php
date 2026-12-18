@@ -9,6 +9,7 @@ use App\Models\UserStat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProfileController extends Controller
 {
@@ -18,10 +19,26 @@ class ProfileController extends Controller
 
     /**
      * Handle the incoming request.
+     * 
+     * We intentionally do not show `posts_count` on user profiles, why? These are the reasons:
+     * 1. Encourage users to spend more time exploring the app.
+     * 2. Avoid making profiles with fewer posts look inactive.
+     * 3. Prevent users from feeling pressured to post more just to increase their count.
+     * 4. Encourage users to focus on sharing good content rather than posting more often.
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
-        $userStats = UserStat::where('user_id', $user->id)->firstOrFail();
+        $userStats = UserStat::where('user_id', $request->user()->id)
+                    ->firstOr(function () {
+                        // You can add a small script below to log this event for auditing purposes
+
+                        /**
+                         * Do not throw 404 error, because the user's account still exists
+                         * 
+                         * Returning 404 could mislead the user into thinking their account does not exist
+                         */
+                        throw new HttpException(500);
+                    });
 
         $followersCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'));
         $followingCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.following_count'));
