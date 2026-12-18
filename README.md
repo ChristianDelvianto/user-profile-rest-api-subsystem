@@ -2,7 +2,7 @@
 
 ![PHP](https://img.shields.io/badge/PHP-8.2-blue)
 ![Laravel](https://img.shields.io/badge/Laravel-12-red)
-[![v1 Feature Tests](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml/badge.svg)](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/v1-feature-tests.yml)
+[![App Tests](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/app-tests.yml/badge.svg)](https://github.com/ChristianDelvianto/user-profile-rest-api-subsystem/actions/workflows/app-tests.yml)
 [![codecov](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem/graph/badge.svg?token=3YEBEW9KBC)](https://codecov.io/gh/ChristianDelvianto/user-profile-rest-api-subsystem)
 
 <sub>🚧 In Development</sub>
@@ -17,14 +17,15 @@ The subsystem currently consists of four modules:
 
 - **Authentication:** Cookie-based authentication using Laravel Sanctum `(v1)`.
 - **User Profile:** User profile information and management.
+- **Post Like System:** Like/unlike for post.
 - **Follow System:** Follow/unfollow operations and relationship management.
-- **Notification System:** Asynchronous notification processing and activity aggregation.
+- **Notification (Activities) System:** Asynchronous notification processing and activity aggregation.
 
 ## Engineering Highlights
 
 - **Data Consistency:** Transactional database operations, relationship integrity, and Redis-backed counter synchronization.
 - **Asynchronous Processing:** Queue-driven notification processing and aggregation.
-- **Automated Testing:** Feature and integration tests covering validation, authorization, business logic, edge cases, and concurrent operations.
+- **Automated Testing:** Feature and integration tests covering validation, authorization, cache, business logic, edge cases, and concurrent operations.
 
 ## Tech Stack
 
