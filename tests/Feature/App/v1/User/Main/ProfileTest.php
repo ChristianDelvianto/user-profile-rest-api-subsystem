@@ -64,6 +64,15 @@ class ProfileTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_user_profile_throws_500_error_if_user_stat_record_not_found(): void
+    {
+        // Delete the UserStat record
+        $this->user->stats()->delete();
+
+        $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
+            ->assertServerError();
+    }
+
     public function test_user_profile_will_return_response_contains_expected_fields(): void
     {
         $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
@@ -113,7 +122,7 @@ class ProfileTest extends TestCase
             });
     }
 
-    public function test_user_profile_will_return_response_with_is_followed_key_set_to_false_for_guest(): void
+    public function test_user_profile_will_return_response_with_is_followed_set_to_false_for_guest(): void
     {
         $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
             ->assertOk()
