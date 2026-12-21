@@ -245,7 +245,7 @@ class LikeTest extends TestCase
         Queue::assertNotPushed(UpdateGroupsCountCacheJob::class);
     }
 
-    public function test_like_will_group_users_in_one_notification_if_followed_by_multiple_users_within_short_interval(): void
+    public function test_like_will_group_users_in_one_notification_if_liked_by_multiple_users_within_short_interval(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
