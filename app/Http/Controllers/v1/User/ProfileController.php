@@ -33,9 +33,10 @@ class ProfileController extends Controller
                         // You can add a small script below to log this event for auditing purposes
 
                         /**
-                         * Do not throw 404 error, because the user's account still exists
+                         * Do not throw 404 error,
+                         * returning 404 could mislead the user into thinking their account does not exist.
                          * 
-                         * Returning 404 could mislead the user into thinking their account does not exist
+                         * (You could use custom exception)
                          */
                         throw new HttpException(500);
                     });
