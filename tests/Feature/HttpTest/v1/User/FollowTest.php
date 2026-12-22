@@ -247,5 +247,24 @@ class FollowTest extends TestCase
 
         // Ensure $user only have one notification
         $this->assertSame(1, $user->notifications()->count());
+
+        // Run the cron
+        $this->artisan('user_stat:sync-notifications-count-value')
+            ->assertExitCode(0);
+
+        $this->artisan('user_stat:sync-followers-count-value')
+            ->assertExitCode(0);
+
+        // Ensures $user followers_count cache removed
+        $this->assertFalse(Cache::has(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'))));
+
+        // Ensures $user notifications_count cache removed
+        $this->assertFalse(Cache::has(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count'))));
+
+        $this->assertDatabaseHas(UserStat::class, [
+            'user_id' => $user->id,
+            'followers_count' => $usersCount,
+            'notifications_count' => $usersCount
+        ]);
     }
 }
