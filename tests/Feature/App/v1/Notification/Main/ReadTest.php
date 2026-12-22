@@ -37,7 +37,7 @@ class ReadTest extends TestCase
         $this->userNotificationsCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.notifications_count'));
     }
 
-    public function test_read_notification_route_exist(): void
+    public function test_read_notification_route_exists(): void
     {
         $this->patchJson(route('api.v1.notifications.read'))
             ->assertUnauthorized();
