@@ -26,10 +26,12 @@ return new class extends Migration
             $table->index(['user_id', 'type', 'created_at']); // For creating new grouped notification
 
             /**
-             * For cron cleanup job:
+             * For cleanup cron job:
              * 
-             * 1. Every X minutes we will delete the notifications that have groups_count = 0
-             * 2. Monthly notification delete
+             * 1. Every 30 minutes we will delete the notifications that have groups_count = 0
+             *      (See App\Console\Commands\Notification\DeleteStaleCommand.php)
+             * 2. Daily notifications delete
+             *      (See App\Console\Commands\Notification\DeleteDailyCommand.php)
              */
             $table->index(['created_at']);
         });
