@@ -45,6 +45,7 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertJson(function (AssertableJson $json) {
                 $json->has('profile', function (AssertableJson $json) {
+                        // Ensures same user
                         $json->where('id', $this->user->id)
                             ->etc();
                     })
@@ -98,9 +99,7 @@ class ProfileTest extends TestCase
 
     public function test_user_profile_will_return_response_with_is_followed_set_to_true_if_user_followed(): void
     {
-        $follower = User::factory()
-                    ->has(UserStat::factory(), 'stats')
-                    ->create();
+        $follower = User::factory()->has(UserStat::factory(), 'stats')->create();
 
         $this->user->followers()->attach($follower->id);
 
@@ -113,7 +112,7 @@ class ProfileTest extends TestCase
             });
     }
 
-    public function test_user_profile_will_return_response_with_is_followed_key_set_to_false_for_guest(): void
+    public function test_user_profile_will_return_response_with_is_followed_set_to_false_for_guest(): void
     {
         $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
             ->assertOk()
