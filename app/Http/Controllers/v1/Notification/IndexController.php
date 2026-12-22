@@ -22,13 +22,21 @@ class IndexController extends Controller
      */
     public function __invoke(Request $request): JsonResponse
     {
+        $subQuery = DB::table('notification_user')
+                    ->select(
+                        'notification_id',
+                        DB::raw('MAX(id) AS last_activity_id'),
+                        DB::raw('MAX(created_at) AS last_activity_at')
+                    )
+                    ->groupBy('notification_id');
+
         $pagination = Notification::query()
                     ->select(
                         'notifications.*',
-                        DB::raw('MAX(notification_user.id) AS last_activity_id'),
-                        DB::raw('MAX(notification_user.created_at) AS last_activity_at')
+                        'notification_user.last_activity_id',
+                        'notification_user.last_activity_at'
                     )
-                    ->leftJoin('notification_user', 'notifications.id', '=', 'notification_user.notification_id')
+                    ->joinSub($subQuery, 'notification_user', 'notifications.id', '=', 'notification_user.notification_id')
                     ->with([
                         'post' => function ($query) {
                             $query->select(
@@ -40,17 +48,19 @@ class IndexController extends Controller
                             );
                         },
                         'users' => function ($query) {
-                            $query->select('users.id', 'users.username', 'users.name')
+                            $query->select(
+                                    'users.id',
+                                    'users.username',
+                                    'users.name'
+                                )
                                 ->latest('notification_user.created_at')
                                 ->latest('notification_user.id')
                                 ->limit(5);
                         }
                     ])
                     ->where('notifications.user_id', $request->user()->id)
-                    ->whereNotNull('notification_user.id')
-                    ->orderBy('last_activity_at', 'DESC')
-                    ->orderBy('last_activity_id', 'DESC')
-                    ->groupBy('notifications.id', 'notification_user.notification_id')
+                    ->orderBy('notification_user.last_activity_at', 'DESC')
+                    ->orderBy('notification_user.last_activity_id', 'DESC')
                     ->cursorPaginate(20);
 
         if ($pagination->isNotEmpty()) {
@@ -123,12 +133,10 @@ class IndexController extends Controller
     {
         $userStat = UserStat::where('user_id', $user->id)->firstOr(function () {
                         /**
-                         * Why we return 500 server error when UserStat not found?
-                         * The UserStat is a critical component for determining the read status of notifications. If it is missing, it indicates a potential issue with the user's data integrity. Returning a 503 Service Unavailable response informs the client that the service is temporarily unable to process the request due to this issue, prompting them to try again later.
-                         * 
                          * Why not return 404 Not Found instead?
                          * This could be misleading and confusing for frontend developers (if this repo developed by separate teams),
                          * they might think the user or the API route does not exist, which is not the case.
+                         * 
                          * The user exists, but their UserStat record is missing, which is a different issue.
                          * A 500 response more accurately reflects the nature of the problem.
                          */
@@ -138,7 +146,10 @@ class IndexController extends Controller
         $lastReadNotificationAt = Carbon::parse($userStat->last_read_notification_at);
 
         foreach ($notifications as $notification) {
-            // When $lastReadNotificationAt greater than $notification last_activity_at, we will set `is_read` value to true
+            /**
+             * When $lastReadNotificationAt greater than $notification last_activity_at,
+             * we will set `is_read` value to true
+             */
             $notification->setAttribute(key: 'is_read', value: $lastReadNotificationAt->gt($notification->last_activity_at));
         }
     }
