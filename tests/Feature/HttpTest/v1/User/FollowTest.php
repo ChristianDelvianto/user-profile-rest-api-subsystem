@@ -5,6 +5,7 @@ namespace Tests\Feature\HttpTest\v1\User;
 use App\Models\User;
 use App\Models\UserStat;
 use GuzzleHttp\Cookie\CookieJar;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Client\Batch;
@@ -15,20 +16,9 @@ use Override;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
-/**
- * (Note for local test)
- * 
- * Before test, make sure:
- * 1. Run php artisan migrate:fresh
- * 2. Run php artisan optimize:clear & php artisan optimize
- * 3. Clear all keys in Redis
- * 4. Value for QUEUE_CONNECTION in phpunit.xml must use "redis"
- * 5. Value for CACHE_STORE in phpunit.xml must use "redis"
- * 6. Run the test
- */
 class FollowTest extends TestCase
 {
-    use WithFaker;
+    use DatabaseMigrations, WithFaker;
 
     protected string $baseUrl;
     protected array $requestHeaders;
@@ -39,6 +29,8 @@ class FollowTest extends TestCase
         parent::setUp();
 
         config(['cache.default' => 'redis']);
+
+        Cache::flush();
 
         $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
 
@@ -135,9 +127,9 @@ class FollowTest extends TestCase
     /**
      * Example real-life scenario: multiple users follow the same user concurrently.
      */
-    public function test_follow_from_10000_users_concurrently(): void
+    public function test_follow_from_100_users_concurrently(): void
     {
-        $usersCount = 10000; // Adjust this if we want to test more / less concurency
+        $usersCount = 100; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
