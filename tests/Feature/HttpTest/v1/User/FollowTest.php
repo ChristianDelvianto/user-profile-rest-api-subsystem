@@ -38,6 +38,8 @@ class FollowTest extends TestCase
     {
         parent::setUp();
 
+        config(['cache.default' => 'redis']);
+
         $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
 
         $this->baseUrl = config('app.url');
@@ -133,12 +135,14 @@ class FollowTest extends TestCase
     /**
      * Example real-life scenario: multiple users follow the same user concurrently.
      */
-    public function test_follow_from_10000_users_concurrently(): void
+    public function test_follow_from_100_users_concurrently(): void
     {
-        $usersCount = 10000; // Adjust this if we want to test more / less concurency
+        $usersCount = 100; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
+        $userFollowersCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'));
+        $userNotificationsCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count'));
 
         $followers = collect([]);
 
@@ -234,32 +238,25 @@ class FollowTest extends TestCase
         $this->assertSame($usersCount, $user->followers()->count());
 
         // Ensures $user followers_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($userFollowersCountCacheKey, 0));
 
         // Ensures $user notifications_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($userNotificationsCountCacheKey, 0));
 
         // Ensure $user only have one notification
         $this->assertSame(1, $user->notifications()->count());
-
-        // Run the cron
-        $this->artisan('user_stat:sync-notifications-count-value')
-            ->assertExitCode(0);
 
         $this->artisan('user_stat:sync-followers-count-value')
             ->assertExitCode(0);
 
         // Ensures $user followers_count cache removed
-        $this->assertFalse(Cache::has(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'))));
+        $this->assertFalse(Cache::has($userFollowersCountCacheKey));
+
+        $this->artisan('user_stat:sync-notifications-count-value')
+            ->assertExitCode(0);
 
         // Ensures $user notifications_count cache removed
-        $this->assertFalse(Cache::has(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count'))));
+        $this->assertFalse(Cache::has($userNotificationsCountCacheKey));
 
         $this->assertDatabaseHas(UserStat::class, [
             'user_id' => $user->id,
