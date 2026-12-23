@@ -127,9 +127,9 @@ class FollowTest extends TestCase
     /**
      * Example real-life scenario: multiple users follow the same user concurrently.
      */
-    public function test_follow_from_1000_users_concurrently(): void
+    public function test_follow_from_10000_users_concurrently(): void
     {
-        $usersCount = 1000; // Adjust this if we want to test more / less concurency
+        $usersCount = 10000; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
@@ -238,12 +238,14 @@ class FollowTest extends TestCase
         // Ensure $user only have one notification
         $this->assertSame(1, $user->notifications()->count());
 
+        // Run cron to reconcile user_stat followers_count value
         $this->artisan('user_stat:sync-followers-count-value')
             ->assertExitCode(0);
 
         // Ensures $user followers_count cache removed
         $this->assertFalse(Cache::has($userFollowersCountCacheKey));
 
+        // Run cron to reconcile user_stat notifications_count value
         $this->artisan('user_stat:sync-notifications-count-value')
             ->assertExitCode(0);
 
