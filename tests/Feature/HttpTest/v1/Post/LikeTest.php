@@ -7,6 +7,7 @@ use App\Models\PostStat;
 use App\Models\User;
 use App\Models\UserStat;
 use GuzzleHttp\Cookie\CookieJar;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Client\Batch;
@@ -17,20 +18,9 @@ use Override;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
-/**
- * (Note for local test)
- * 
- * Before test, make sure:
- * 1. Run php artisan migrate:fresh
- * 2. Run php artisan optimize:clear & php artisan optimize
- * 3. Clear all keys in Redis
- * 4. Value for QUEUE_CONNECTION in phpunit.xml must use "redis"
- * 5. Value for CACHE_STORE in phpunit.xml must use "redis"
- * 6. Run the test
- */
 class LikeTest extends TestCase
 {
-    use WithFaker;
+    use DatabaseMigrations, WithFaker;
 
     protected string $baseUrl;
     protected array $requestHeaders;
@@ -39,6 +29,10 @@ class LikeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        config(['cache.default' => 'redis']);
+
+        Cache::flush();
 
         $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
 
@@ -142,7 +136,10 @@ class LikeTest extends TestCase
         $usersSessions = []; // Store sessions of authenticated users
 
         $postOwner = User::factory()->has(UserStat::factory(), 'stats')->create();
+        $postOwnerNotificationsCountCacheKey = str_replace('*', $postOwner->id, config('custom.cache.user_stat.pattern.notifications_count'));
+
         $post = Post::factory()->has(PostStat::factory(), 'stats')->onlyHasImageGallery(count: 1)->create(['user_id' => $postOwner->id]);
+        $postLikesCountCacheKey = str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count'));
 
         $users = collect([]);
 
@@ -212,7 +209,7 @@ class LikeTest extends TestCase
             })->all();
         })
         ->concurrency($usersCount)
-        ->send(); // Fire !
+        ->send(); // Fire !!!
 
         // Run queue worker
         $worker = new Process([
@@ -237,18 +234,36 @@ class LikeTest extends TestCase
         $this->assertSame($usersCount, $post->likes()->count());
 
         // Ensures $post likes_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $post->id, config('custom.cache.post_stat.pattern.likes_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($postLikesCountCacheKey, 0));
 
         // Ensures $postOwner notifications_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $postOwner->id, config('custom.cache.user_stat.pattern.notifications_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($postOwnerNotificationsCountCacheKey, 0));
 
         // Ensure $postOwner only have one notification
         $this->assertSame(1, $postOwner->notifications()->count());
+
+        // Run cron to reconcile post_stat likes_count value
+        $this->artisan('post_stat:sync-likes-count-value')
+            ->assertExitCode(0);
+
+        // Ensures $post likes_count cache removed
+        $this->assertFalse(Cache::has($postLikesCountCacheKey));
+
+        $this->assertDatabaseHas(PostStat::class, [
+            'post_id' => $post->id,
+            'likes_count' => $usersCount
+        ]);
+
+        // Run cron to reconcile user_stat notifications_count value
+        $this->artisan('user_stat:sync-notifications-count-value')
+            ->assertExitCode(0);
+
+        // Ensures $postOwner notifications_count cache removed
+        $this->assertFalse(Cache::has($postOwnerNotificationsCountCacheKey));
+
+        $this->assertDatabaseHas(UserStat::class, [
+            'user_id' => $postOwner->id,
+            'notifications_count' => $usersCount
+        ]);
     }
 }
