@@ -127,9 +127,9 @@ class FollowTest extends TestCase
     /**
      * Example real-life scenario: multiple users follow the same user concurrently.
      */
-    public function test_follow_from_100_users_concurrently(): void
+    public function test_follow_from_1000_users_concurrently(): void
     {
-        $usersCount = 100; // Adjust this if we want to test more / less concurency
+        $usersCount = 1000; // Adjust this if we want to test more / less concurency
         $usersSessions = []; // Store sessions of authenticated users
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
