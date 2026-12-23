@@ -61,6 +61,8 @@ class SyncFollowersCountCommand extends Command
             $iterator = $result[0]; // Extract next iterator position
             $keys = $result[1]; // Extract keys array
 
+            dump($keys);
+
             if (empty($keys)) {
                 break;
             }
@@ -73,6 +75,8 @@ class SyncFollowersCountCommand extends Command
                  * See \App\Jobs\UserStat\UpdateFollowersCountCacheJob for more details
                  */
                 $followersCountCache = Cache::pull($key, null);
+
+                dump($followersCountCache);
 
                 if (isset($followersCountCache)) {
                     $userId = str_replace(':followers_count', '', str_replace('user_stat:', '', $key));
