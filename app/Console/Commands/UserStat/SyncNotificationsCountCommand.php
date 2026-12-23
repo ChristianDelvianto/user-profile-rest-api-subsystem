@@ -61,10 +61,6 @@ class SyncNotificationsCountCommand extends Command
             $iterator = $result[0]; // Extract next iterator position
             $keys = $result[1]; // Extract keys array
 
-            if (empty($keys)) {
-                break;
-            }
-
             foreach ($keys as $key) {
                 /**
                  * Get the cache value and delete the cache key.
