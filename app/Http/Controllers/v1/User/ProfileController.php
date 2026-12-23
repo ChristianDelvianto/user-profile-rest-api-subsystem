@@ -9,6 +9,7 @@ use App\Models\UserStat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProfileController extends Controller
 {
@@ -21,7 +22,17 @@ class ProfileController extends Controller
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
-        $userStats = UserStat::where('user_id', $user->id)->firstOrFail();
+        $userStat = UserStat::where('user_id', $user->id)->firstOr(function () {
+                        /**
+                         * Why not return 404 Not Found instead?
+                         * This could be misleading and confusing for frontend developers (if this repo developed by separate teams),
+                         * they might think the user or the API route does not exist, which is not the case.
+                         * 
+                         * The user exists, but their UserStat record is missing, which is a different issue.
+                         * A 500 response more accurately reflects the nature of the problem.
+                         */
+                        throw new HttpException(500);
+                    });
 
         $followersCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'));
         $followingCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.following_count'));
@@ -29,8 +40,8 @@ class ProfileController extends Controller
         $cache = Cache::many(keys: [$followersCountCacheKey, $followingCountCacheKey]);
 
         // Fallback to UserStat
-        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStats->followers_count;
-        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStats->following_count;
+        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStat->followers_count;
+        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStat->following_count;
 
         if ($request->user() && $request->user()->id !== $user->id) {
             $this->isFollowed = $user->followers()
