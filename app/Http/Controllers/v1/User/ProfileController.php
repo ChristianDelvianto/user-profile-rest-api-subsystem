@@ -28,7 +28,7 @@ class ProfileController extends Controller
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
-        $userStats = UserStat::where('user_id', $user->id)
+        $userStat = UserStat::where('user_id', $user->id)
                     ->firstOr(function () {
                         /**
                          * Why not return 404 Not Found instead?
