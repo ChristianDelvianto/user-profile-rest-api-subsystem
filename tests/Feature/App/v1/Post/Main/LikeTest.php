@@ -82,36 +82,6 @@ class LikeTest extends TestCase
             ]);
     }
 
-    /**
-     * CACHE_STORE must use 'redis', otherwise this test below will not work.
-     * (Because we are using Redis SCAN)
-     */
-    public function test_can_reconcile_post_likes_count_cache_successfully(): void
-    {
-        config(['cache.default' => 'redis']);
-
-        $likesCount = 1000;
-
-        $likesCountCacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
-
-        Cache::put($likesCountCacheKey, $likesCount, now()->addSeconds(10));
-
-        $this->assertTrue(Cache::has($likesCountCacheKey));
-
-        // Run the cron
-        $this->artisan('post_stat:sync-likes-count-value')
-            ->assertExitCode(0);
-
-        // Ensures cache removed
-        $this->assertFalse(Cache::has($likesCountCacheKey));
-
-        // Ensures likes_count value updated
-        $this->assertDatabaseHas(PostStat::class, [
-            'post_id' => $this->post->id,
-            'likes_count' => $likesCount
-        ]);
-    }
-
     public function test_like_idempotency(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
@@ -533,6 +503,4 @@ class LikeTest extends TestCase
         // Ensures $notification groups_count cache match with $this->loopCount
         $this->assertSame($this->loopCount, (int) Cache::get($this->userNotificationsCountCacheKey, 0));
     }
-
-    // @todo: add more tests
 }

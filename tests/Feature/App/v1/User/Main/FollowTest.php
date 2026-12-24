@@ -342,7 +342,7 @@ class FollowTest extends TestCase
         $this->assertTrue(Cache::has($this->otherUserFollowingCacheKey));
     }
 
-    public function test_follow_will_store_new_notification_to_cache(): void
+    public function test_follow_will_store_new_notification_to_cache_value(): void
     {
         $this->actingAs($this->otherUser, 'web')
             ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
@@ -392,7 +392,7 @@ class FollowTest extends TestCase
         $this->assertFalse($firstNotification->id === $newNotification->id);
     }
 
-    public function test_follow_will_store_user_followers_count_to_cache(): void
+    public function test_follow_will_store_user_followers_count_to_cache_value(): void
     {
         $this->actingAs($this->otherUser, 'web')
             ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
@@ -404,7 +404,7 @@ class FollowTest extends TestCase
         $this->assertSame(1, (int) Cache::get($this->userFollowersCountCacheKey, 0));
     }
 
-    public function test_follow_will_store_user_following_count_to_cache(): void
+    public function test_follow_will_store_user_following_count_to_cache_value(): void
     {
         $this->actingAs($this->otherUser, 'web')
             ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
@@ -416,7 +416,7 @@ class FollowTest extends TestCase
         $this->assertSame(1, (int) Cache::get($this->otherUserFollowingCacheKey, 0));
     }
 
-    public function test_follow_will_update_notifications_groups_count_cache(): void
+    public function test_follow_will_update_notifications_groups_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
@@ -453,7 +453,7 @@ class FollowTest extends TestCase
         $this->assertSame($this->loopCount, (int) Cache::get($groupsCountCacheKey, 0));
     }
 
-    public function test_follow_will_update_user_followers_count_cache(): void
+    public function test_follow_will_update_user_followers_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
@@ -473,7 +473,7 @@ class FollowTest extends TestCase
         $this->assertSame($this->loopCount, (int) Cache::get($this->userFollowersCountCacheKey, 0));
     }
 
-    public function test_follow_will_update_user_following_count_cache(): void
+    public function test_follow_will_update_user_following_count_cache_value(): void
     {
         $this->actingAs($this->otherUser, 'web')
             ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
@@ -498,7 +498,7 @@ class FollowTest extends TestCase
         $this->assertSame(2, (int) Cache::get($this->otherUserFollowingCacheKey, 0));
     }
 
-    public function test_follow_will_update_user_notifications_count_cache(): void
+    public function test_follow_will_update_user_notifications_count_cache_value(): void
     {
         for ($index = 0; $index < $this->loopCount; $index++) {
             $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
