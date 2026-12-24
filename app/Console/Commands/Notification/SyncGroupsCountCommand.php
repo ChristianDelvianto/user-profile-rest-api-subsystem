@@ -74,20 +74,20 @@ class SyncGroupsCountCommand extends Command
                  */
                 $groupsCountCache = Cache::pull($key, null);
 
-                if (is_null($groupsCountCache)) {
-                    continue; // Skip if cache value is null
+                if (isset($groupsCountCache)) {
+                    $notificationUuid = str_replace(':groups_count', '', str_replace('notification:', '', $key));
+
+                    // Update the notification groups_count with the cache value
+                    DB::transaction(function () use ($notificationUuid, $groupsCountCache): void {
+                        $notification = Notification::where('uuid', $notificationUuid)->lockForUpdate()->first();
+
+                        if ($notification) {
+                            $notification->update(['groups_count' => (int) $groupsCountCache]);
+                        }
+                    }, attempts: config('custom.database.transaction.attempts'));
                 }
 
-                $notificationUuid = str_replace(':groups_count', '', str_replace('notification:', '', $key));
-
-                // Update the notification groups_count with the cache value
-                DB::transaction(function () use ($notificationUuid, $groupsCountCache): void {
-                    $notification = Notification::where('uuid', $notificationUuid)->lockForUpdate()->first();
-
-                    if ($notification) {
-                        $notification->update(['groups_count' => (int) $groupsCountCache]);
-                    }
-                }, attempts: config('custom.database.transaction.attempts'));
+                // $groupsCountCache is null
             }
         } while ($iterator !== '0');
     }

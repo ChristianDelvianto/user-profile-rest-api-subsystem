@@ -30,13 +30,13 @@ class ProfileController extends Controller
     {
         $userStats = UserStat::where('user_id', $user->id)
                     ->firstOr(function () {
-                        // You can add a small script below to log this event for auditing purposes
-
                         /**
-                         * Do not throw 404 error,
-                         * returning 404 could mislead the user into thinking their account does not exist.
+                         * Why not return 404 Not Found instead?
+                         * This could be misleading and confusing for frontend developers (if this repo developed by separate teams),
+                         * they might think the user or the API route does not exist, which is not the case.
                          * 
-                         * (You could use custom exception)
+                         * The user exists, but their UserStat record is missing, which is a different issue.
+                         * A 500 response more accurately reflects the nature of the problem.
                          */
                         throw new HttpException(500);
                     });
@@ -47,8 +47,8 @@ class ProfileController extends Controller
         $cache = Cache::many(keys: [$followersCountCacheKey, $followingCountCacheKey]);
 
         // Fallback to UserStat
-        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStats->followers_count;
-        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStats->following_count;
+        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStat->followers_count;
+        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStat->following_count;
 
         if ($request->user() && $request->user()->id !== $user->id) {
             $this->isFollowed = $user->followers()

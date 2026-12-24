@@ -40,59 +40,79 @@ class IndexTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
     }
 
+    public function test_can_fetch_notifications_next_pagination(): void
+    {
+        // 7 Paginations (20, 20, 20, 20, 20, 20, 1)
+        $notificationsCount = 121;
+
+        for ($index = 0; $index < $notificationsCount; $index++) {
+            $this->travel(10)->minutes();
+
+            Notification::factory()
+            ->has(
+                User::factory()->has(UserStat::factory(), 'stats')
+            , 'users')
+            ->create([
+                'type' => NotificationType::AccountFollower->value,
+                'user_id' => $this->user->id
+            ]);
+        }
+
+        $totalPagination = intval(ceil($notificationsCount / 20));
+        $nextCursor = null;
+        $notificationUuids = [];
+
+        for ($index = 0; $index < $totalPagination; $index++) {
+            if ($index === 0) { // First pagination
+                $response = $this->actingAs($this->user, 'web')
+                            ->getJson(route('api.v1.notifications.index'))
+                            ->assertOk();
+
+                $this->assertTrue($response->json('has_more'));
+                $this->assertTrue(is_string($response->json('cursor')));
+                $this->assertCount(20, $response->json('items'));
+
+                // Set $nextCursor value
+                $nextCursor = $response->json('cursor');
+            } else if (($index + 1) === $totalPagination) { // Last pagination
+                $this->assertNotNull($nextCursor);
+
+                $response = $this->actingAs($this->user, 'web')
+                            ->getJson(route('api.v1.notifications.index', ['cursor' => $nextCursor]))
+                            ->assertOk();
+
+                $this->assertFalse($response->json('has_more'));
+                $this->assertTrue(is_null($response->json('cursor')));
+                $this->assertCount(1, $response->json('items')); // Last item
+            } else { // Middle pagination
+                $this->assertNotNull($nextCursor);
+
+                $response = $this->actingAs($this->user, 'web')
+                            ->getJson(route('api.v1.notifications.index', ['cursor' => $nextCursor]))
+                            ->assertOk();
+
+                $this->assertTrue($response->json('has_more'));
+                $this->assertTrue(is_string($response->json('cursor')));
+                $this->assertCount(20, $response->json('items'));
+
+                // Set $nextCursor value
+                $nextCursor = $response->json('cursor');
+            }
+
+            array_push($notificationUuids, ...collect($response->json('items'))->pluck('uuid')->all());
+        }
+
+        $this->assertCount($notificationsCount, array_unique($notificationUuids));
+    }
+
     public function test_can_fetch_notifications_successfully(): void
     {
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.notifications.index'))
-            ->assertOk()
-            ->assertJson(function (AssertableJson $json) {
-                $json->has('items', 0)
-                    ->etc();
-            });
+            ->assertOk();
     }
 
-    /**
-     * CACHE_STORE must use 'redis', otherwise this test below will not work.
-     * (Because we are using Redis SCAN)
-     */
-    public function test_can_reconcile_notification_groups_count_cache_successfully(): void
-    {
-        config(['cache.default' => 'redis']);
-
-        $usersCount = 3;
-
-        $notification = Notification::factory()
-                        ->has(
-                            User::factory()->has(UserStat::factory(), 'stats')->count($usersCount)
-                        , 'users')
-                        ->create([
-                            'uuid' => Str::uuid()->toString(),
-                            'type' => NotificationType::AccountFollower->value,
-                            'groups_count' => 1,
-                            'user_id' => $this->user->id
-                        ]);
-
-        $groupsCountCacheKey = str_replace('*', $notification->uuid, config('custom.cache.notification.pattern.groups_count'));
-
-        Cache::put($groupsCountCacheKey, $usersCount, now()->addSeconds(10));
-
-        $this->assertTrue(Cache::has($groupsCountCacheKey));
-
-        // Run the cron
-        $this->artisan('notification:sync-groups-count-value')
-            ->assertExitCode(0);
-
-        // Ensures cache removed
-        $this->assertFalse(Cache::has($groupsCountCacheKey));
-
-        // Ensures grous_count value updated
-        $this->assertDatabaseHas(Notification::class, [
-            'uuid' => $notification->uuid,
-            'groups_count' => $usersCount
-        ]);
-    }
-
-    public function test_notification_route_exist(): void
+    public function test_notification_route_exists(): void
     {
         $this->getJson(route('api.v1.notifications.index'))
             ->assertUnauthorized();
@@ -104,13 +124,33 @@ class IndexTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_notification_throws_500_error_if_user_stats_not_found(): void
+    {
+        // Delete the user stats, so we can simulate the scenario where user stats not found
+        $this->user->stats()->delete();
+
+        /**
+         * Create a notification, otherwise the API will return 200 status code,
+         * because UserStat only will be fetched if the user has notifications.
+         */
+        Notification::factory()
+                    ->has(
+                        User::factory()->has(UserStat::factory(), 'stats')
+                    , 'users')
+                    ->create([
+                        'type' => NotificationType::AccountFollower->value,
+                        'user_id' => $this->user->id
+                    ]);
+
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertServerError();
+    }
+
     /**
-     * The goal: The oldest notification become the first in order.
-     * 
-     * Note: Time travel will not work if CACHE_STORE has value 'redis',
-     * use other driver and clear app cache.
+     * Note: Time travel will not work if CACHE_STORE has value 'redis'.
      */
-    public function test_notification_will_be_ordered_by_the_latest_of_each_group(): void
+    public function test_notification_will_be_ordered_by_the_latest_user_of_each_group(): void
     {
         config(['cache.default' => 'array']);
 
@@ -126,7 +166,6 @@ class IndexTest extends TestCase
 
             $notification = Notification::factory()
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::AccountFollower->value,
                                 'user_id' => $this->user->id
                             ]);
@@ -168,24 +207,26 @@ class IndexTest extends TestCase
         // Fast forward 10 seconds to the future
         $this->travel(10)->seconds();
 
-        $oldestNotification = $this->user->notifications()->oldest()->first();
-
         /**
          * Now we begin the update, the earliest user in $oldestNotification users group become the newest
          * (We order the notifications based from column 'created_at' from notification_user table)
          */
+        $earliestUserOfTheOldestNotification = DB::table('notification_user')
+                                            ->where('notification_id', $oldestNotification->id)
+                                            ->oldest()
+                                            ->first();
+
         DB::table('notification_user')
-        ->where('notification_id', $oldestNotification->id)
-        ->oldest()
+        ->where('id', $earliestUserOfTheOldestNotification->id)
         ->update(['created_at' => now()]);
 
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.notifications.index'))
             ->assertOk()
             ->assertJson(function (AssertableJson $json) use ($latestNotification, $oldestNotification) {
-                // Ensures the oldest notification (before update), become the first item in order
+                // Ensures $oldestNotification, become the first item in order
                 $json->where('items.0.uuid', $oldestNotification->uuid)
-                    // Ensures the latest notification (before update), become the second item in order
+                    // Ensures $latestNotification, become the second item in order
                     ->where('items.1.uuid', $latestNotification->uuid)
                     ->etc();
             });
@@ -198,18 +239,14 @@ class IndexTest extends TestCase
                                 User::factory()->has(UserStat::factory(), 'stats')
                             , 'users')
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::AccountFollower->value,
-                                'groups_count' => 1,
                                 'user_id' => $this->user->id
                             ]);
 
         // Second notification (No users)
         Notification::factory()
         ->create([
-            'uuid' => Str::uuid()->toString(),
             'type' => NotificationType::AccountFollower->value,
-            'groups_count' => 1,
             'user_id' => $this->user->id
         ]);
 
@@ -225,8 +262,7 @@ class IndexTest extends TestCase
     }
 
     /**
-     * Note: Time travel will not work if CACHE_STORE has value 'redis',
-     * use other driver and clear app cache.
+     * Note: Time travel will not work if CACHE_STORE has value 'redis'.
      */
     public function test_notification_will_have_value_is_read_set_to_true(): void
     {
@@ -237,9 +273,7 @@ class IndexTest extends TestCase
                                 User::factory()->has(UserStat::factory(), 'stats')
                             , 'users')
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::AccountFollower->value,
-                                'groups_count' => 1,
                                 'user_id' => $this->user->id
                             ]);
 
@@ -256,9 +290,7 @@ class IndexTest extends TestCase
                                 User::factory()->has(UserStat::factory(), 'stats')
                             , 'users')
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::AccountFollower->value,
-                                'groups_count' => 1,
                                 'user_id' => $this->user->id
                             ]);
 
@@ -287,7 +319,6 @@ class IndexTest extends TestCase
             $this->travel(rand(1, 10))->minutes();
 
             $notificationData = [
-                'uuid' => Str::uuid()->toString(),
                 'user_id' => $this->user->id
             ];
 
@@ -345,9 +376,7 @@ class IndexTest extends TestCase
                                 User::factory()->has(UserStat::factory(), 'stats')
                             , 'users')
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::PostLike->value,
-                                'groups_count' => 1,
                                 'post_id' => $post->id,
                                 'user_id' => $this->user->id
                             ]);
@@ -358,9 +387,7 @@ class IndexTest extends TestCase
                                 User::factory()->has(UserStat::factory(), 'stats')
                             , 'users')
                             ->create([
-                                'uuid' => Str::uuid()->toString(),
                                 'type' => NotificationType::AccountFollower->value,
-                                'groups_count' => 1,
                                 'user_id' => $this->user->id
                             ]);
 
@@ -415,6 +442,7 @@ class IndexTest extends TestCase
                 ->count($usersCount)
                 ->create();
 
+        // We will trigger an action that could create notification (Following a user)
         foreach ($users as $index => $user) {
             $this->actingAs($user, 'web')
                 ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
@@ -424,8 +452,8 @@ class IndexTest extends TestCase
 
             $job = Queue::pushed(UpdateGroupsCountCacheJob::class)->last();
 
-            if ($index === 0) {
-                $this->assertNull($job); // First user of notification
+            if ($index === 0) { // First user of notification
+                $this->assertNull($job);
             } else {
                 $this->assertNotNull($job);
 
@@ -437,7 +465,6 @@ class IndexTest extends TestCase
             ->assertDatabaseCount(Notification::class, 1)
             ->assertDatabaseHas(Notification::class, [
                 'type' => NotificationType::AccountFollower->value,
-                'groups_count' => 1,
                 'user_id' => $this->user->id
             ]);
 

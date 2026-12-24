@@ -472,7 +472,7 @@ class UnfollowTest extends TestCase
         ]);
     }
 
-    public function test_unfollow_will_update_notification_groups_count_cache(): void
+    public function test_unfollow_will_update_notification_groups_count_cache_value(): void
     {
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
@@ -525,7 +525,7 @@ class UnfollowTest extends TestCase
         $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($groupsCountCacheKey, 1));
     }
 
-    public function test_unfollow_will_update_user_followers_count_cache(): void
+    public function test_unfollow_will_update_user_followers_count_cache_value(): void
     {
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
@@ -537,11 +537,9 @@ class UnfollowTest extends TestCase
                 ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
                 ->assertNoContent();
 
-            // Process the job
             Queue::pushed(UpdateFollowersCountCacheJob::class)->last()->handle();
         }
 
-        // Ensures $this->user has followers_count cache
         $this->assertTrue(Cache::has($this->userFollowersCountCacheKey));
 
         // Some users from $users decided to unfollow
@@ -559,14 +557,13 @@ class UnfollowTest extends TestCase
         $this->assertSame(($this->loopCount - $removeCount), (int) Cache::get($this->userFollowersCountCacheKey, 0));
     }
 
-    public function test_unfollow_will_update_user_following_count_cache(): void
+    public function test_unfollow_will_update_user_following_count_cache_value(): void
     {
         $users = User::factory()
                 ->has(UserStat::factory(), 'stats')
                 ->count($this->loopCount)
                 ->create();
 
-        // $this->otherUser will follow $users
         foreach ($users as $user) {
             $this->actingAs($this->otherUser, 'web')
                 ->postJson(route('api.v1.user.follow', ['user' => $user->id]))
@@ -578,7 +575,6 @@ class UnfollowTest extends TestCase
 
         $this->assertSame($this->loopCount, (int) Cache::get($this->otherUserFollowingCacheKey, 0));
 
-        // Now $this->otherUser will unfollow some users from $users
         $removeCount = rand(1, ($this->loopCount - 1));
 
         foreach ($users->random($removeCount)->all() as $user) {

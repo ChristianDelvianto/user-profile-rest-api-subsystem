@@ -5,6 +5,7 @@ namespace Tests\Feature\HttpTest\v1\User;
 use App\Models\User;
 use App\Models\UserStat;
 use GuzzleHttp\Cookie\CookieJar;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Client\Batch;
@@ -15,20 +16,9 @@ use Override;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
-/**
- * (Note for local test)
- * 
- * Before test, make sure:
- * 1. Run php artisan migrate:fresh
- * 2. Run php artisan optimize:clear & php artisan optimize
- * 3. Clear all keys in Redis
- * 4. Value for QUEUE_CONNECTION in phpunit.xml must use "redis"
- * 5. Value for CACHE_STORE in phpunit.xml must use "redis"
- * 6. Run the test
- */
 class FollowTest extends TestCase
 {
-    use WithFaker;
+    use DatabaseMigrations, WithFaker;
 
     protected string $baseUrl;
     protected array $requestHeaders;
@@ -37,6 +27,10 @@ class FollowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        config(['cache.default' => 'redis']);
+
+        Cache::flush();
 
         $this->withoutMiddleware(ThrottleRequestsWithRedis::class);
 
@@ -139,6 +133,8 @@ class FollowTest extends TestCase
         $usersSessions = []; // Store sessions of authenticated users
 
         $user = User::factory()->has(UserStat::factory(), 'stats')->create();
+        $userFollowersCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count'));
+        $userNotificationsCountCacheKey = str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count'));
 
         $followers = collect([]);
 
@@ -234,18 +230,32 @@ class FollowTest extends TestCase
         $this->assertSame($usersCount, $user->followers()->count());
 
         // Ensures $user followers_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.followers_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($userFollowersCountCacheKey, 0));
 
         // Ensures $user notifications_count cache value equal with $usersCount
-        $this->assertSame(
-            $usersCount,
-            (int) Cache::get(str_replace('*', $user->id, config('custom.cache.user_stat.pattern.notifications_count')), 0)
-        );
+        $this->assertSame($usersCount, (int) Cache::get($userNotificationsCountCacheKey, 0));
 
         // Ensure $user only have one notification
         $this->assertSame(1, $user->notifications()->count());
+
+        // Run cron to reconcile user_stat followers_count value
+        $this->artisan('user_stat:sync-followers-count-value')
+            ->assertExitCode(0);
+
+        // Ensures $user followers_count cache removed
+        $this->assertFalse(Cache::has($userFollowersCountCacheKey));
+
+        // Run cron to reconcile user_stat notifications_count value
+        $this->artisan('user_stat:sync-notifications-count-value')
+            ->assertExitCode(0);
+
+        // Ensures $user notifications_count cache removed
+        $this->assertFalse(Cache::has($userNotificationsCountCacheKey));
+
+        $this->assertDatabaseHas(UserStat::class, [
+            'user_id' => $user->id,
+            'followers_count' => $usersCount,
+            'notifications_count' => $usersCount
+        ]);
     }
 }

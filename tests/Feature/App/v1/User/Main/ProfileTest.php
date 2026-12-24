@@ -7,6 +7,7 @@ use App\Models\UserStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Override;
 use Tests\TestCase;
@@ -45,6 +46,7 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertJson(function (AssertableJson $json) {
                 $json->has('profile', function (AssertableJson $json) {
+                        // Ensures same user
                         $json->where('id', $this->user->id)
                             ->etc();
                     })
@@ -63,11 +65,12 @@ class ProfileTest extends TestCase
         $this->getJson(route('api.v1.user.profile', ['user' => 'no_user']))
             ->assertNotFound();
     }
-
-    public function test_user_profile_throws_500_error_if_user_stat_record_not_found(): void
+    public function test_user_profile_throws_500_error_if_user_stats_not_found(): void
     {
-        // Delete the UserStat record
+        // Delete the user stats, so we can simulate the scenario where user stats not found
         $this->user->stats()->delete();
+
+        $this->assertDatabaseMissing(UserStat::class, ['user_id' => $this->user->id]);
 
         $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
             ->assertServerError();
@@ -107,9 +110,7 @@ class ProfileTest extends TestCase
 
     public function test_user_profile_will_return_response_with_is_followed_set_to_true_if_user_followed(): void
     {
-        $follower = User::factory()
-                    ->has(UserStat::factory(), 'stats')
-                    ->create();
+        $follower = User::factory()->has(UserStat::factory(), 'stats')->create();
 
         $this->user->followers()->attach($follower->id);
 
@@ -128,6 +129,38 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertJson(function (AssertableJson $json) {
                 $json->has('is_followed')->where('is_followed', false)
+                    ->etc();
+            });
+    }
+
+    public function test_user_profile_will_use_followers_count_cache_if_cache_exists(): void
+    {
+        $followersCount = 30;
+
+        $userFollowersCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.followers_count'));
+
+        Cache::put($userFollowersCountCacheKey, $followersCount, now()->addSeconds(10));
+
+        $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
+            ->assertOk()
+            ->assertJson(function (AssertableJson $json) use ($followersCount) {
+                $json->has('followers_count')->where('followers_count', $followersCount)
+                    ->etc();
+            });
+    }
+
+    public function test_user_profile_will_use_following_count_cache_if_cache_exists(): void
+    {
+        $followingCount = 50;
+
+        $userFollowingCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.following_count'));
+
+        Cache::put($userFollowingCountCacheKey, $followingCount, now()->addSeconds(10));
+
+        $this->getJson(route('api.v1.user.profile', ['user' => $this->user->username]))
+            ->assertOk()
+            ->assertJson(function (AssertableJson $json) use ($followingCount) {
+                $json->has('following_count')->where('following_count', $followingCount)
                     ->etc();
             });
     }
