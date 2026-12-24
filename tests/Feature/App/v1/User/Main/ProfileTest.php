@@ -65,7 +65,6 @@ class ProfileTest extends TestCase
         $this->getJson(route('api.v1.user.profile', ['user' => 'no_user']))
             ->assertNotFound();
     }
-
     public function test_user_profile_throws_500_error_if_user_stats_not_found(): void
     {
         // Delete the user stats, so we can simulate the scenario where user stats not found

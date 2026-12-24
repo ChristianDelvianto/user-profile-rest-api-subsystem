@@ -19,10 +19,17 @@ class ProfileController extends Controller
 
     /**
      * Handle the incoming request.
+     * 
+     * We intentionally do not show `posts_count` on user profiles, why? These are the reasons:
+     * 1. Encourage users to spend more time exploring the app.
+     * 2. Avoid making profiles with fewer posts look inactive.
+     * 3. Prevent users from feeling pressured to post more just to increase their count.
+     * 4. Encourage users to focus on sharing good content rather than posting more often.
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
-        $userStat = UserStat::where('user_id', $user->id)->firstOr(function () {
+        $userStat = UserStat::where('user_id', $user->id)
+                    ->firstOr(function () {
                         /**
                          * Why not return 404 Not Found instead?
                          * This could be misleading and confusing for frontend developers (if this repo developed by separate teams),

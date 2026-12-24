@@ -9,6 +9,7 @@ Route::prefix('v1')
 ->as('v1.')
 ->middleware([EnsureFrontendRequestsAreStateful::class])
 ->group(function () {
+    require __DIR__ . '/accounts.php';
     require __DIR__ . '/auth.php';
     require __DIR__ . '/notifications.php';
     require __DIR__ . '/post.php';

@@ -24,12 +24,13 @@ Route::prefix('user')
      * user_1 will encounter 404, because user_2 changed their username to something else.
      * 
      * For better understanding, here network requests example below:
-     * 1. .../api/v1/user/@user_2                           ----> OK (200)
-     * 2. (user_2 change their username to 'user_100')
-     * 3. .../api/v1/user/@user_2/...                       ----> Not found (404)
+     *  1. [03:00:00 PM] .../api/v1/user/@user_2                    -> OK (200)
+     *  2. [03:00:05 PM] (user_1 explores user_2's content)
+     *  3. [03:00:10 PM] (user_2 changes their username from user_2 to 'user_100')
+     *  4. [03:00:11 PM] .../api/v1/user/@user_2/...                -> Not Found (404)
+     *  5. [03:00:12 PM] (user_1 receives a 404 response and assumes that user_2 has either deleted their account or blocked user_1; if a blocking system is implemented)
      * 
-     * So to prevent it and to preserve user_1's experience,
-     * that is why we use user's id, like below.
+     * So to prevent it, that is why we use user's id, like below.
      */
     Route::prefix('{user}')
     ->group(function () {
@@ -37,6 +38,7 @@ Route::prefix('user')
         ->middleware(['auth:web'])
         ->group(function () {
             Route::post('/', FollowController::class)->name('follow');
+
             Route::delete('/', UnfollowController::class)->name('unfollow');
         });
     });

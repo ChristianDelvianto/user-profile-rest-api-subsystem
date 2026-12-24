@@ -34,9 +34,16 @@ class SignupController extends Controller
              * 2. Create $user's cache
              * 3. Create $user's storage directory
              * 4. Create internal analytic report
-             * 5. Get user's location and store to internal analytic
-             * 6. Index the user for search (Elasticsearch / Meilisearch)
+             * 5. Get user's geographic location, for example:
+             *      5a. Region-based or country-based content recommendations
+             *      5b. Internal analytics and geographical usage insights (GUD)
+             *      5c. Suggesting users to follow based on geographic proximity
+             *      5d. Identifying and surfacing locally trending posts
+             *      5e. Collect geographical analytics, including active users by region, user engagement, and regional growth trends
+             * 6. Index $user for search (Elasticsearch / Meilisearch)
              * 7. Etc
+             * 
+             * You get the idea ;)
              */
 
             return response()->json(null, 204);
