@@ -71,7 +71,7 @@ class IndexController extends Controller
              */
             $this->setIsReadAttribute(user: $request->user(), notifications: $pagination->getCollection());
 
-            $this->setGroupsCountValue(notifications: $pagination->getCollection());
+            $this->setGroupsCountAttribute(notifications: $pagination->getCollection());
         }
 
         return response()->json([
@@ -84,7 +84,7 @@ class IndexController extends Controller
     /**
      * Get notifications 'groups_count' cache and set the value.
      */
-    protected function setGroupsCountValue(Collection $notifications): void
+    protected function setGroupsCountAttribute(Collection $notifications): void
     {
         $groupsCountCacheKeyPattern = config('custom.cache.notification.pattern.groups_count');
 
