@@ -44,6 +44,7 @@ class PostResource extends JsonResource
             'comments_count' => $this->whenHas('comments_count', (int) $this->comments_count),
             'likes_count' => $this->whenHas('likes_count', (int) $this->likes_count),
             'views_count' => $this->whenHas('views_count', (int) $this->views_count),
+            'is_liked' => $this->whenHas('is_liked', (bool) $this->is_liked),
             'user' => $this->when(isset($this->user), UserResource::make($this->user))
         ];
     }
