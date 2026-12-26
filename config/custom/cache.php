@@ -71,6 +71,10 @@ return [
         'pattern' => [
             /** Replace * with post's id */
             'likes_count' => 'post_stat:*:likes_count',
+
+            'comments_count' => 'post_stat:*:comments_count',
+
+            'views_count' => 'post_stat:*:views_count'
         ]
     ],
 
