@@ -12,7 +12,6 @@ use App\Models\UserStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -40,6 +39,13 @@ class IndexTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
     }
 
+    public function test_can_fetch_notifications_successfully(): void
+    {
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertOk();
+    }
+
     public function test_can_fetch_notifications_next_pagination(): void
     {
         // 7 Paginations (20, 20, 20, 20, 20, 20, 1)
@@ -58,7 +64,7 @@ class IndexTest extends TestCase
             ]);
         }
 
-        $totalPagination = intval(ceil($notificationsCount / 20));
+        $totalPagination = intval(ceil($notificationsCount / 20)); // 20 = Pagination items length
         $nextCursor = null;
         $notificationUuids = [];
 
@@ -103,13 +109,6 @@ class IndexTest extends TestCase
         }
 
         $this->assertCount($notificationsCount, array_unique($notificationUuids));
-    }
-
-    public function test_can_fetch_notifications_successfully(): void
-    {
-        $this->actingAs($this->user, 'web')
-            ->getJson(route('api.v1.notifications.index'))
-            ->assertOk();
     }
 
     public function test_notification_route_exists(): void
