@@ -30,7 +30,7 @@ class ProfileTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
     }
 
-    public function test_account_profile_can_be_fetch_successfully(): void
+    public function test_can_fetch_account_profile_successfully(): void
     {
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.accounts.profile'))
