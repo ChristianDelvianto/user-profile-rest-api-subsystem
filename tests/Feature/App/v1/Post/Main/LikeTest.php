@@ -18,6 +18,7 @@ use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Override;
 use Tests\TestCase;
@@ -123,6 +124,82 @@ class LikeTest extends TestCase
         $this->actingAs($this->otherUser, 'web')
             ->postJson(route('api.v1.post.like', ['post' => $nonExistsPostUuid]))
             ->assertNotFound();
+    }
+
+    public function test_like_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
+    {
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        try {
+            /**
+             * The throttle is 'api.global' throttle
+             */
+            config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+            for ($index = 0; $index < $attempts; $index++) {
+                if ($index < $maxAttempts) {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                        ->assertNoContent();
+                } else {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                        ->assertTooManyRequests();
+                }
+            }
+
+            // Now, $this->otherUser will try to like different post
+            $post = Post::factory()->has(PostStat::factory(), 'stats')->create(['user_id' => $this->user->id]);
+
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.post.like', ['post' => $post->uuid]))
+                ->assertNoContent();
+
+            /**
+             * Let's try again liking the first post where we got 429 error,
+             * see if the throttle still locking the user out
+             */
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                ->assertTooManyRequests();
+        } finally {
+            Redis::flushAll(); // Clear the throttles
+        }
+        
+    }
+
+    public function test_like_throws_500_error_if_post_cache_could_not_be_obtained(): void
+    {
+        /**
+         * To speed things up, we will modify the 'retry_interval' in config/custom/cache.php
+         * 
+         * We will set the 'retry_interval' to 1 second
+         */
+        config(['custom.cache.lock.retry_interval' => 1]);
+
+        /**
+         * We put 120; pass beyond most common HTTP timeout (60 seconds)
+         */
+        $lock = Cache::lock(name: "lock:{$this->postCacheKey}", seconds: 120);
+
+        try {
+            $this->assertTrue($lock->get());
+
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                ->assertServerError();
+        } finally {
+            $lock->release();
+        }
     }
 
     public function test_like_UpdateLikesCountCacheJob_queue_does_not_run_when_queue_middleware_lock_is_held(): void
@@ -284,6 +361,35 @@ class LikeTest extends TestCase
             'post_id' => $this->post->id,
             'user_id' => $this->otherUser->id
         ]);
+    }
+
+    /**
+     * Note: Time travel will not work if CACHE_STORE has value 'redis'.
+     */
+    public function test_like_will_reinitiate_post_cache_after_pass_cache_ttl_duration(): void
+    {
+        config(['cache.default' => 'array']);
+
+        $this->assertFalse(Cache::has($this->postCacheKey));
+
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->postCacheKey));
+
+        $this->travel(config('custom.cache.post.ttl_duration'))->seconds();
+
+        $this->assertFalse(Cache::has($this->postCacheKey));
+
+        // New user like the post
+        $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
+
+        $this->actingAs($newUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->postCacheKey));
     }
 
     /**
