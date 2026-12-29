@@ -365,20 +365,44 @@ class PostImageGalleryTest extends TestCase
 
     public function test_image_gallery_throws_404_error_if_post_uuid_is_not_valid_uuid(): void
     {
-        $nonExistsPostUuid = 'abcd';
+        $invalidPostUuid = 'abcd';
 
-        $this->get(route('assets.post.image', ['post' => $nonExistsPostUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
+        $this->get(route('assets.post.image', ['post' => $invalidPostUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
             ->assertNotFound();
+    }
+
+    public function test_image_gallery_throws_500_error_if_post_cache_could_not_be_obtained(): void
+    {
+        /**
+         * To speed things up, we will modify the 'retry_interval' in config/custom/cache.php
+         * 
+         * We will set the 'retry_interval' to 1 second
+         */
+        config(['custom.cache.lock.retry_interval' => 1]);
+
+        /**
+         * We put 120; pass beyond most common HTTP timeout (60 seconds)
+         */
+        $lock = Cache::lock(name: "lock:{$this->postCacheKey}", seconds: 120);
+
+        try {
+            $this->assertTrue($lock->get());
+
+            $this->get(route('assets.post.image', ['post' => $this->post->uuid, 'file_name' => $this->post->gallery[0]['file_name']]))
+                ->assertServerError();
+        } finally {
+            $lock->release();
+        }
     }
 
     public function test_image_gallery_will_not_store_post_to_cache_if_post_uuid_is_not_valid_uuid(): void
     {
-        $postUuid = 'abcd';
+        $invalidPostUuid = 'abcd';
 
-        $this->get(route('assets.post.image', ['post' => $postUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
+        $this->get(route('assets.post.image', ['post' => $invalidPostUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
             ->assertNotFound();
 
-        $postCacheKey = str_replace('*', $postUuid, config('custom.cache.post.pattern'));
+        $postCacheKey = str_replace('*', $invalidPostUuid, config('custom.cache.post.pattern'));
 
         $this->assertFalse(Cache::has($postCacheKey));
     }
@@ -410,14 +434,14 @@ class PostImageGalleryTest extends TestCase
 
     public function test_image_gallery_will_store_non_exists_post_to_cache_with_value_as_false(): void
     {
-        $nonExistsPostUuid = Str::uuid()->toString();
+        $invalidPostUuid = Str::uuid()->toString();
 
-        $this->assertNotSame($this->post->uuid, $nonExistsPostUuid);
+        $this->assertNotSame($this->post->uuid, $invalidPostUuid);
 
-        $this->get(route('assets.post.image', ['post' => $nonExistsPostUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
+        $this->get(route('assets.post.image', ['post' => $invalidPostUuid, 'file_name' => $this->post->gallery[0]['file_name']]))
             ->assertNotFound();
 
-        $postCacheKey = str_replace('*', $nonExistsPostUuid, config('custom.cache.post.pattern'));
+        $postCacheKey = str_replace('*', $invalidPostUuid, config('custom.cache.post.pattern'));
 
         $this->assertTrue(Cache::has($postCacheKey));
 
