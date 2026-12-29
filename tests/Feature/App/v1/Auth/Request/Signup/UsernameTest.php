@@ -54,25 +54,6 @@ class UsernameTest extends TestCase
     }
 
     // Laravel will trim the spaces
-    public function test_username_input_is_valid_although_the_value_has_spaces_at_the_end(): void
-    {
-        $username = $this->username . '  ';
-
-        $this->postJson(route('api.v1.auth.signup'), [
-                'username' => $username,
-                'name' => $this->name,
-                'email' => $this->email,
-                'password' => $this->password,
-                'password_confirmation' => $this->password
-            ])
-            ->assertNoContent();
-
-        $this->assertDatabaseCount(User::class, 1)
-            ->assertDatabaseHas(User::class, ['username' => trim($username)])
-            ->assertDatabaseHas(User::class, ['username' => $this->username]);
-    }
-
-    // Laravel will trim the spaces
     public function test_username_input_is_valid_although_the_value_has_spaces_at_the_begininng_and_the_end(): void
     {
         $username = '  ' . $this->username . '  ';
@@ -91,7 +72,26 @@ class UsernameTest extends TestCase
             ->assertDatabaseHas(User::class, ['username' => $this->username]);
     }
 
-    public function test_username_input_is_valid_although_the_value_reached_max_character_length(): void
+    // Laravel will trim the spaces
+    public function test_username_input_is_valid_although_the_value_has_spaces_at_the_end(): void
+    {
+        $username = $this->username . '  ';
+
+        $this->postJson(route('api.v1.auth.signup'), [
+                'username' => $username,
+                'name' => $this->name,
+                'email' => $this->email,
+                'password' => $this->password,
+                'password_confirmation' => $this->password
+            ])
+            ->assertNoContent();
+
+        $this->assertDatabaseCount(User::class, 1)
+            ->assertDatabaseHas(User::class, ['username' => trim($username)])
+            ->assertDatabaseHas(User::class, ['username' => $this->username]);
+    }
+
+    public function test_username_input_is_valid_although_the_value_reached_24_character_length(): void
     {
         $username = str_repeat('a', $this->userUsernameMaxLength);
 
@@ -263,7 +263,13 @@ class UsernameTest extends TestCase
             'Testing, 1, 2, 3',
             'abcd!',
             'abcd-',
-            'abcd='
+            'abcd=',
+            ';php',
+            '\'../../../env',
+            '1?file=../../.env',
+            '\';1=1;DELETE * FROM users',
+            '$(whoami)',
+            '`whoami`'
         ];
 
         foreach ($usernames as $username) {
