@@ -43,24 +43,27 @@ class UpdateNotificationsCountCacheJob implements ShouldQueue
      */
     public function handle(): void
     {
+        $cacheDuration = config('custom.cache.user_stat.ttl_duration');
+
         $cacheKey = str_replace('*', $this->userId, config('custom.cache.user_stat.pattern.notifications_count'));
 
-        $cachedCount = Cache::get($cacheKey, null);
+        $cache = Cache::get($cacheKey, null);
 
-        if (is_null($cachedCount)) { // No cached value, get from database
+        if (is_null($cache)) { // No cached value, get from database
             // Use DB as source of truth
             $userStats = UserStat::where('user_id', $this->userId)->firstOrFail();
 
-            $cachedCount = $userStats->notifications_count;
+            $cache = $userStats->notifications_count;
         }
 
-        $this->newCount = (int) $cachedCount + $this->count;
+        // Convert $cache to integer, because the value could come from cache (string-based)
+        $this->newCount = (int) $cache + $this->count;
 
         // Fallback; we must not allow the count value to be less than 0
         if ($this->newCount < 0) {
             $this->newCount = 0;
         }
 
-        Cache::put($cacheKey, $this->newCount, config('custom.cache.user_stat.ttl_duration'));
+        Cache::put($cacheKey, $this->newCount, $cacheDuration);
     }
 }
