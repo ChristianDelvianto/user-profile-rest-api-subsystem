@@ -28,7 +28,7 @@ class ProfileController extends Controller
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
-        $userStat = UserStat::where('user_id', $user->id)
+        $userStats = UserStat::where('user_id', $user->id)
                     ->firstOr(function () {
                         /**
                          * Why not return 404 Not Found instead?
@@ -47,8 +47,8 @@ class ProfileController extends Controller
         $cache = Cache::many(keys: [$followersCountCacheKey, $followingCountCacheKey]);
 
         // Fallback to UserStat
-        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStat->followers_count;
-        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStat->following_count;
+        $this->followersCount = $cache[$followersCountCacheKey] ?? $userStats->followers_count;
+        $this->followingCount = $cache[$followingCountCacheKey] ?? $userStats->following_count;
 
         if ($request->user() && $request->user()->id !== $user->id) {
             $this->isFollowed = $user->followers()
