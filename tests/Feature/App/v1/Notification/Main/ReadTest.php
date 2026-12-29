@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Override;
 use Tests\TestCase;
 
@@ -47,6 +48,43 @@ class ReadTest extends TestCase
     {
         $this->patchJson(route('api.v1.notifications.read'))
             ->assertUnauthorized();
+    }
+
+    public function test_read_notification_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
+    {
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        Redis::flushAll(); // Clear the throttles
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        try {
+            /**
+             * The throttle is 'api.global' throttle
+             */
+            config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+            for ($index = 0; $index < $attempts; $index++) {
+                if ($index < $maxAttempts) {
+                    $this->actingAs($this->user, 'web')
+                        ->patchJson(route('api.v1.notifications.read'))
+                        ->assertNoContent();
+                } else {
+                    $this->actingAs($this->user, 'web')
+                        ->patchJson(route('api.v1.notifications.read'))
+                        ->assertTooManyRequests();
+                }
+            }
+        } finally {
+            Redis::flushAll(); // Clear the throttles
+        }
     }
 
     public function test_read_notification_will_dispatch_queues(): void
