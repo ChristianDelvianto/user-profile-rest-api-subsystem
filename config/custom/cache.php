@@ -2,9 +2,12 @@
 
 return [
     /**
-     * Note:
+     * For route model binding, see:
+     * 1. App\Cache\PostCache.php
+     * 2. App\Cache\UserCache.php
      * 
-     * Considering most common HTTP timeout,
+     * Note:
+     * Considering most common HTTP timeout (60 seconds),
      * the calculation for 'max_attempts' and 'retry_interval' must be below 60 seconds
      */
     'lock' => [
@@ -48,11 +51,6 @@ return [
 
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
-        /**
-         * Use cases:
-         * 1. Job / Queue
-         * 2. Cron
-          */
         'pattern' => [
             /** Replace * with notification's uuid */
             'groups_count' => 'notification:*:groups_count',
@@ -78,14 +76,21 @@ return [
         ]
     ],
 
+    'user' => [
+        'ttl_duration' => (60 * 60) * 24, // In seconds
+
+        'pattern' => [
+            /** Replace * with user's id */
+            'id' => 'user:id:*',
+
+            /** Replace * with user's username */
+            'username' => 'user:username:*'
+        ]
+    ],
+
     'user_stat' => [
         'ttl_duration' => (60 * 60) * 24, // In seconds
 
-        /**
-         * Use cases:
-         * 1. Job / Queue
-         * 2. Cron
-         */
         'pattern' => [ /** Replace * with user's id */
             'followers_count' => 'user_stat:*:followers_count',
 
