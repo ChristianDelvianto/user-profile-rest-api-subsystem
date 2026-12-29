@@ -43,28 +43,32 @@ class UpdateGroupsCountCacheJob implements ShouldQueue
      */
     public function handle(): void
     {
+        $cacheDuration = config('custom.cache.notification.ttl_duration');
+
         $cacheKey = str_replace('*', $this->notification->uuid, config('custom.cache.notification.pattern.groups_count'));
 
-        $cachedCount = Cache::get($cacheKey, null);
+        $cache = Cache::get($cacheKey, null);
 
-        if (is_null($cachedCount)) { // No cached value, get from database
+        if (is_null($cache)) { // No cached value, get from database
             // Use DB as source of truth
             $notification = Notification::where('uuid', '=', $this->notification->uuid)->first();
 
-            if (is_null($notification)) { // Deleted by cron / scheduler
+            // Deleted by cron / scheduler
+            if (is_null($notification)) {
                 return;
             }
 
-            $cachedCount = $notification->groups_count;
+            $cache = $notification->groups_count;
         }
 
-        $this->newCount = (int) $cachedCount + $this->count;
+        // Convert $cache to integer, because the value could come from cache (string-based)
+        $this->newCount = (int) $cache + $this->count;
 
         // Fallback; we must not allow the count value to be less than 0
         if ($this->newCount < 0) {
             $this->newCount = 0;
         }
 
-        Cache::put($cacheKey, $this->newCount, config('custom.cache.notification.ttl_duration'));
+        Cache::put($cacheKey, $this->newCount, $cacheDuration);
     }
 }
