@@ -31,10 +31,10 @@ class SignupController extends Controller
              * 
              * Example:
              * 1. Send email for email verification
-             * 2. Create $user's cache
+             * 2. Initialize $user's cache
              * 3. Create $user's storage directory
-             * 4. Create internal analytic report
-             * 5. Get user's geographic location, for example:
+             * 4. Report to internal analytic
+             * 5. Get $user's geographic location and save it, for example:
              *      5a. Region-based or country-based content recommendations
              *      5b. Internal analytics and geographical usage insights (GUD)
              *      5c. Suggesting users to follow based on geographic proximity
