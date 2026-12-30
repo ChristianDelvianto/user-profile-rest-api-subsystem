@@ -19,12 +19,16 @@ class ProfileController extends Controller
 
     /**
      * Handle the incoming request.
+     *
      * 
      * We intentionally do not show `posts_count` on user profiles, why? These are the reasons:
      * 1. Encourage users to spend more time exploring the app.
      * 2. Avoid making profiles with fewer posts look inactive.
      * 3. Prevent users from feeling pressured to post more just to increase their count.
      * 4. Encourage users to focus on sharing good content rather than posting more often.
+     * 
+     * Note:
+     * $user below is a cached user. (See `routes/models.php`)
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {

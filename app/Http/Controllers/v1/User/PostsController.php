@@ -16,6 +16,9 @@ class PostsController extends Controller
 {
     /**
      * Handle the incoming request.
+     * 
+     * Note:
+     * $user below is a cached user. (See `routes/models.php`)
      */
     public function __invoke(Request $request, User $user): JsonResponse
     {
