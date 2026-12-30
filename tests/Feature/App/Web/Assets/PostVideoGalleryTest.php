@@ -428,6 +428,30 @@ class PostVideoGalleryTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_video_gallery_throws_500_error_if_post_cache_could_not_be_obtained(): void
+    {
+        /**
+         * To speed things up, we will modify the 'retry_interval' in config/custom/cache.php
+         * 
+         * We will set the 'retry_interval' to 1 second
+         */
+        config(['custom.cache.lock.retry_interval' => 1]);
+
+        /**
+         * We put 120; pass beyond most common HTTP timeout (60 seconds)
+         */
+        $lock = Cache::lock(name: "lock:{$this->postCacheKey}", seconds: 120);
+
+        try {
+            $this->assertTrue($lock->get());
+
+            $this->get(route('assets.post.image', ['post' => $this->post->uuid, 'file_name' => $this->post->gallery[0]['file_name']]))
+                ->assertServerError();
+        } finally {
+            $lock->release();
+        }
+    }
+
     public function test_video_gallery_will_not_store_post_to_cache_if_post_uuid_is_not_valid_uuid(): void
     {
         $invalidPostUuid = 'abcd';

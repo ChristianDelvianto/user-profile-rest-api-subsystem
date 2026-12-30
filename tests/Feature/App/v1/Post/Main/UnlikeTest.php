@@ -18,6 +18,7 @@ use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Override;
 use Tests\TestCase;
@@ -28,6 +29,7 @@ class UnlikeTest extends TestCase
 
     protected int $loopCount = 5;
     protected Post $post;
+    protected string $postCacheKey;
     protected User $otherUser;
     protected User $user;
     protected string $postLikesCountCacheKey;
@@ -50,6 +52,7 @@ class UnlikeTest extends TestCase
         // $this->post belongs to $this->user
         $this->post = Post::factory()->has(PostStat::factory(), 'stats')->create(['user_id' => $this->user->id]);
 
+        $this->postCacheKey = str_replace('*', $this->post->uuid, config('custom.cache.post.pattern'));
         $this->postLikesCountCacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
     }
 
@@ -136,6 +139,81 @@ class UnlikeTest extends TestCase
         $this->actingAs($this->otherUser, 'web')
             ->deleteJson(route('api.v1.post.unlike', ['post' => $nonExistsPostUuid]))
             ->assertNotFound();
+    }
+
+    public function test_unlike_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
+    {
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        try {
+            /**
+             * The throttle is 'api.global' throttle
+             */
+            config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+            for ($index = 0; $index < $attempts; $index++) {
+                if ($index < $maxAttempts) {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->deleteJson(route('api.v1.post.unlike', ['post' => $this->post->uuid]))
+                        ->assertNoContent(); // Idempotent
+                } else {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                        ->assertTooManyRequests();
+                }
+            }
+
+            // Now, $this->otherUser will try to like different post
+            $post = Post::factory()->has(PostStat::factory(), 'stats')->create(['user_id' => $this->user->id]);
+
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.post.like', ['post' => $post->uuid]))
+                ->assertNoContent(); // Idempotent
+
+            /**
+             * Let's try again unliking the first post where we got 429 error,
+             * see if the throttle still locking the user out
+             */
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+                ->assertTooManyRequests();
+        } finally {
+            Redis::flushAll(); // Clear the throttles
+        }
+    }
+
+    public function test_unlike_throws_500_error_if_post_cache_could_not_be_obtained(): void
+    {
+        /**
+         * To speed things up, we will modify the 'retry_interval' in config/custom/cache.php
+         * 
+         * We will set the 'retry_interval' to 1 second
+         */
+        config(['custom.cache.lock.retry_interval' => 1]);
+
+        /**
+         * We put 120; pass beyond most common HTTP timeout (60 seconds)
+         */
+        $lock = Cache::lock(name: "lock:{$this->postCacheKey}", seconds: 120);
+
+        try {
+            $this->assertTrue($lock->get());
+
+            $this->actingAs($this->otherUser, 'web')
+                ->deleteJson(route('api.v1.post.unlike', ['post' => $this->post->uuid]))
+                ->assertServerError();
+        } finally {
+            $lock->release();
+        }
     }
 
     public function test_unlike_UpdateLikesCountCacheJob_queue_does_not_run_when_queue_middleware_lock_is_held(): void
@@ -332,6 +410,40 @@ class UnlikeTest extends TestCase
                 $this->assertTrue(Cache::has($groupsCountCacheKey));
             }
         }
+    }
+
+    /**
+     * Note: Time travel will not work if CACHE_STORE has value 'redis'.
+     */
+    public function test_unlike_will_reinitiate_post_cache_after_pass_cache_ttl_duration(): void
+    {
+        config(['cache.default' => 'array']);
+
+        $this->assertFalse(Cache::has($this->postCacheKey));
+
+        $this->post->likes()->attach($this->otherUser->id);
+
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->postCacheKey));
+
+        $this->travel(config('custom.cache.post.ttl_duration'))->seconds();
+
+        $this->assertFalse(Cache::has($this->postCacheKey));
+
+        // New user unlike the post
+        $newUser = User::factory()->has(UserStat::factory(), 'stats')->create();
+
+        // We will set the like record first
+        $this->post->likes()->attach($newUser->id);
+
+        $this->actingAs($newUser, 'web')
+            ->postJson(route('api.v1.post.like', ['post' => $this->post->uuid]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->postCacheKey));
     }
 
     /**

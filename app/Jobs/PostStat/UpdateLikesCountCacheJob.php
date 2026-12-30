@@ -44,24 +44,27 @@ class UpdateLikesCountCacheJob implements ShouldQueue
      */
     public function handle(): void
     {
-        $cacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
-        
-        $cachedCount = Cache::get($cacheKey, null);
+        $cacheDuration = config('custom.cache.post_stat.ttl_duration');
 
-        if (is_null($cachedCount)) { // No cached value, get from database
+        $cacheKey = str_replace('*', $this->post->id, config('custom.cache.post_stat.pattern.likes_count'));
+
+        $cache = Cache::get($cacheKey, null);
+
+        if (is_null($cache)) { // No cached value, get from database
             // Use DB as source of truth
             $postStats = PostStat::where('post_id', $this->post->id)->firstOrFail();
 
-            $cachedCount = $postStats->likes_count;
+            $cache = $postStats->likes_count;
         }
 
-        $this->newCount = (int) $cachedCount + $this->count;
+        // Convert $cache to integer, because the value could come from cache (string-based)
+        $this->newCount = (int) $cache + $this->count;
 
         // Fallback; we must not allow the count value to be less than 0
         if ($this->newCount < 0) {
             $this->newCount = 0;
         }
 
-        Cache::put($cacheKey, $this->newCount, config('custom.cache.post_stat.ttl_duration'));
+        Cache::put($cacheKey, $this->newCount, $cacheDuration);
     }
 }

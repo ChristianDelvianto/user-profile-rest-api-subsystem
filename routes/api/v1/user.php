@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\v1\User\FollowController;
+use App\Http\Controllers\v1\User\PostsController;
 use App\Http\Controllers\v1\User\ProfileController;
 use App\Http\Controllers\v1\User\UnfollowController;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,8 @@ Route::prefix('user')
      */
     Route::prefix('{user}')
     ->group(function () {
+        Route::get('posts', PostsController::class)->name('posts');
+
         Route::prefix('follow')
         ->middleware(['auth:web'])
         ->group(function () {

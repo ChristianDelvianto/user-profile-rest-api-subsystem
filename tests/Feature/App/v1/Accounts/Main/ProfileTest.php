@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Override;
 use Tests\TestCase;
@@ -30,7 +31,7 @@ class ProfileTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
     }
 
-    public function test_account_profile_can_be_fetch_successfully(): void
+    public function test_can_fetch_account_profile_successfully(): void
     {
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.accounts.profile'))
@@ -47,6 +48,41 @@ class ProfileTest extends TestCase
     {
         $this->getJson(route('api.v1.accounts.profile'))
             ->assertUnauthorized();
+    }
+
+    public function test_account_profile_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
+    {
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        try {
+            /**
+             * The throttle is 'api.global' throttle
+             */
+            config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+            for ($index = 0; $index < $attempts; $index++) {
+                if ($index < $maxAttempts) {
+                    $this->actingAs($this->user, 'web')
+                        ->getJson(route('api.v1.accounts.profile'))
+                        ->assertOk();
+                } else {
+                    $this->actingAs($this->user, 'web')
+                        ->getJson(route('api.v1.accounts.profile'))
+                        ->assertTooManyRequests();
+                }
+            }
+        } finally {
+            Redis::flushAll(); // Clear throttle
+        }
     }
 
     public function test_account_profile_throws_500_error_if_user_stat_record_not_found(): void

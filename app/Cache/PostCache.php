@@ -9,13 +9,17 @@ use Illuminate\Support\Facades\Cache;
 class PostCache
 {
     /**
-     * Get a Post model and cache it.
+     * Get a Post model by uuid and cache the model.
      * 
      * If Post not found, store the cache with value false (boolean),
      * this way we prevents DB from querying the non-exists post multiple times.
      */
-    public function getByUuid(string $uuid): false|Post
+    public function getPostByUuid(string $uuid): false|Post
     {
+        $cacheDuration = config('custom.cache.post.ttl_duration');
+        $cacheLockDuration = config('custom.cache.lock.lock_duration');
+        $cacheLockRetryInterval = config('custom.cache.lock.retry_interval');
+
         $cacheKey = str_replace('*', $uuid, config('custom.cache.post.pattern'));
 
         $maxAttempts = config('custom.cache.lock.max_attempts');
@@ -30,16 +34,28 @@ class PostCache
                 return $post;
             }
 
-            $lock = Cache::lock(name: "lock:{$cacheKey}", seconds: config('custom.cache.lock.lock_duration'));
+            $lock = Cache::lock(name: "lock:{$cacheKey}", seconds: $cacheLockDuration);
 
             if ($lock->get()) {
                 try {
-                    return Cache::remember($cacheKey, config('custom.cache.post.ttl_duration'), function () use ($uuid): false|Post {
+                    return Cache::remember($cacheKey, $cacheDuration, function () use ($uuid): false|Post {
                                 $post = Post::withTrashed()->where('uuid', $uuid)->first();
 
                                 return $post ?? false;
                             });
                 } catch (Exception $e) {
+                    report($e);
+
+                    /**
+                     * Something went wrong during cache process above, you either:
+                     * 
+                     * 1. Build a failure mode; by querying the post (again),
+                     *      and let next requests cache it once the cache mechanism restored
+                     * 2. Throw the exception (Or custom exception like 500 / 503)
+                     * 
+                     * Since I'm gonna keep this repo simple, I will throw the exception like below
+                     */
+
                     throw $e;
                 } finally {
                     $lock->release();
@@ -48,7 +64,7 @@ class PostCache
 
             // Wait before re-check $post cache again
             if ($attempt < $maxAttempts) {
-                sleep(config('custom.cache.lock.retry_interval'));
+                sleep($cacheLockRetryInterval);
             }
         }
 

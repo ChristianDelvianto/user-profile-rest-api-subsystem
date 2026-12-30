@@ -12,10 +12,8 @@ use App\Models\UserStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Override;
 use Tests\TestCase;
@@ -40,10 +38,16 @@ class IndexTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
     }
 
+    public function test_can_fetch_notifications_successfully(): void
+    {
+        $this->actingAs($this->user, 'web')
+            ->getJson(route('api.v1.notifications.index'))
+            ->assertOk();
+    }
+
     public function test_can_fetch_notifications_next_pagination(): void
     {
-        // 7 Paginations (20, 20, 20, 20, 20, 20, 1)
-        $notificationsCount = 121;
+        $notificationsCount = rand(100, 200);
 
         for ($index = 0; $index < $notificationsCount; $index++) {
             $this->travel(10)->minutes();
@@ -58,7 +62,8 @@ class IndexTest extends TestCase
             ]);
         }
 
-        $totalPagination = intval(ceil($notificationsCount / 20));
+        $totalPagination = intval(ceil($notificationsCount / 20)); // 20 per page
+        $totalLastItems = $notificationsCount - (($totalPagination - 1) * 20);
         $nextCursor = null;
         $notificationUuids = [];
 
@@ -83,7 +88,7 @@ class IndexTest extends TestCase
 
                 $this->assertFalse($response->json('has_more'));
                 $this->assertTrue(is_null($response->json('cursor')));
-                $this->assertCount(1, $response->json('items')); // Last item
+                $this->assertCount($totalLastItems, $response->json('items')); // Last items
             } else { // Middle pagination
                 $this->assertNotNull($nextCursor);
 
@@ -95,7 +100,7 @@ class IndexTest extends TestCase
                 $this->assertTrue(is_string($response->json('cursor')));
                 $this->assertCount(20, $response->json('items'));
 
-                // Set $nextCursor value
+                // Update $nextCursor value
                 $nextCursor = $response->json('cursor');
             }
 
@@ -105,26 +110,60 @@ class IndexTest extends TestCase
         $this->assertCount($notificationsCount, array_unique($notificationUuids));
     }
 
-    public function test_can_fetch_notifications_successfully(): void
+    public function test_notifications_route_exists(): void
     {
+        /**
+         * Requesting as Guest
+         */
+        $this->getJson(route('api.v1.notifications.index'))
+            ->assertUnauthorized();
+
+        /**
+         * Requesting as Authenticate userd user
+         */
         $this->actingAs($this->user, 'web')
             ->getJson(route('api.v1.notifications.index'))
             ->assertOk();
     }
 
-    public function test_notification_route_exists(): void
+    public function test_notifications_throws_401_error_if_request_sent_by_guest(): void
     {
         $this->getJson(route('api.v1.notifications.index'))
             ->assertUnauthorized();
     }
 
-    public function test_notification_throws_401_error_if_request_sent_by_guest(): void
+    public function test_notifications_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
     {
-        $this->getJson(route('api.v1.notifications.index'))
-            ->assertUnauthorized();
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        /**
+         * The throttle is 'api.global' throttle
+         */
+        config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+        for ($index = 0; $index < $attempts; $index++) {
+            if ($index < $maxAttempts) {
+                $this->actingAs($this->user, 'web')
+                    ->getJson(route('api.v1.notifications.index'))
+                    ->assertOk();
+            } else {
+                $this->actingAs($this->user, 'web')
+                    ->getJson(route('api.v1.notifications.index'))
+                    ->assertTooManyRequests();
+            }
+        }
     }
 
-    public function test_notification_throws_500_error_if_user_stats_not_found(): void
+    public function test_notifications_throws_500_error_if_user_stat_not_found(): void
     {
         // Delete the user stats, so we can simulate the scenario where user stats not found
         $this->user->stats()->delete();
@@ -150,7 +189,7 @@ class IndexTest extends TestCase
     /**
      * Note: Time travel will not work if CACHE_STORE has value 'redis'.
      */
-    public function test_notification_will_be_ordered_by_the_latest_user_of_each_group(): void
+    public function test_notifications_will_be_ordered_by_the_latest_user_of_each_group(): void
     {
         config(['cache.default' => 'array']);
 
@@ -232,7 +271,7 @@ class IndexTest extends TestCase
             });
     }
 
-    public function test_notification_will_filter_out_notifications_that_has_no_users(): void
+    public function test_notifications_will_filter_out_notifications_that_has_no_users(): void
     {
         $firstNotification = Notification::factory()
                             ->has(
@@ -264,7 +303,7 @@ class IndexTest extends TestCase
     /**
      * Note: Time travel will not work if CACHE_STORE has value 'redis'.
      */
-    public function test_notification_will_have_value_is_read_set_to_true(): void
+    public function test_notifications_will_have_value_is_read_set_to_true(): void
     {
         config(['cache.default' => 'array']);
 
@@ -310,7 +349,7 @@ class IndexTest extends TestCase
     /**
      * If fetching notification got N+1 query problem, this test will show it
      */
-    public function test_notification_will_only_perform_max_up_to_4_queries(): void
+    public function test_notifications_will_only_perform_max_up_to_4_queries(): void
     {
         $notificationsCount = 20; // One full pagination
 
@@ -364,7 +403,7 @@ class IndexTest extends TestCase
         $this->assertTrue(count($queries) <= 4);
     }
 
-    public function test_notification_will_return_response_contains_expected_fields(): void
+    public function test_notifications_will_return_response_contains_expected_fields(): void
     {
         // We will create some notifications first
         
@@ -402,7 +441,7 @@ class IndexTest extends TestCase
                             $json->has('uuid')->where('uuid', $secondNotification->uuid)
                                 ->has('type')
                                 ->has('groups_count')
-                                ->has('last_activity_at')
+                                ->has('last_activity_at')->whereType('last_activity_at', 'integer') // Unix timestamp (integer-based)
                                 ->has('is_read')
                                 ->missing('post') // Account followers type
                                 ->has('users', function (AssertableJson $json) {
@@ -416,7 +455,7 @@ class IndexTest extends TestCase
                             $json->has('uuid')->where('uuid', $firstNotification->uuid)
                                 ->has('type')
                                 ->has('groups_count')
-                                ->has('last_activity_at')
+                                ->has('last_activity_at')->whereType('last_activity_at', 'integer') // Unix timestamp (integer-based)
                                 ->has('is_read')
                                 ->has('post', function (AssertableJson $json) use ($post) {
                                     $json->has('uuid')->where('uuid', $post->uuid)
@@ -433,7 +472,7 @@ class IndexTest extends TestCase
             });
     }
 
-    public function test_notification_will_return_response_with_precise_groups_count_value_using_cache(): void
+    public function test_notifications_will_return_response_with_precise_groups_count_value_using_cache(): void
     {
         $usersCount = 20;
 

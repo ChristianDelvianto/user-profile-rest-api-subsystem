@@ -44,24 +44,27 @@ class UpdateFollowingCountCacheJob implements ShouldQueue
      */
     public function handle(): void
     {
+        $cacheDuration = config('custom.cache.user_stat.ttl_duration');
+
         $cacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.following_count'));
         
-        $cachedCount = Cache::get($cacheKey, null);
+        $cache = Cache::get($cacheKey, null);
 
-        if (is_null($cachedCount)) { // No cached value, get from database
+        if (is_null($cache)) { // No cached value, get from database
             // Use DB as source of truth
             $userStats = UserStat::where('user_id', $this->user->id)->firstOrFail();
 
-            $cachedCount = $userStats->following_count;
+            $cache = $userStats->following_count;
         }
 
-        $this->newCount = (int) $cachedCount + $this->count;
+        // Convert $cache to integer, because the value could come from cache (string-based)
+        $this->newCount = (int) $cache + $this->count;
 
         // Fallback; we must not allow the count value to be less than 0
         if ($this->newCount < 0) {
             $this->newCount = 0;
         }
 
-        Cache::put($cacheKey, $this->newCount, config('custom.cache.user_stat.ttl_duration'));
+        Cache::put($cacheKey, $this->newCount, $cacheDuration);
     }
 }

@@ -4,7 +4,6 @@ namespace App\Console\Commands\UserStat;
 
 use App\Models\UserStat;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
@@ -45,45 +44,48 @@ class SyncFollowersCountCommand extends Command
          * 
          * In this repo, I have set the 'prefix' value to '' to prevent confusions
          */
-        $keyPattern = config('custom.cache.user_stat.pattern.followers_count'); // e.g. user_stat:*:followers_count, see config/custom/cache.php for more details
+        $cacheKeyPattern = config('custom.cache.user_stat.pattern.followers_count'); // e.g. user_stat:*:followers_count, see config/custom/cache.php for more details
         $chunkSize = 100;
         $iterator = '0';
 
-        $redis = Redis::connection('cache')->client();
+        $redis = Redis::connection('cache');
 
         do {
-            $result = $redis->scan($iterator, ['COUNT' => $chunkSize, 'MATCH' => $keyPattern]);
+            $result = $redis->client()->scan($iterator, ['COUNT' => $chunkSize, 'MATCH' => $cacheKeyPattern]);
 
             if ($result === false) {
                 break;
             }
 
             $iterator = $result[0]; // Extract next iterator position
-            $keys = $result[1]; // Extract keys array
+            $cacheKeys = $result[1]; // Extract cache keys array
 
-            foreach ($keys as $key) {
+            foreach ($cacheKeys as $cacheKey) {
                 /**
                  * Get the cache value and delete the cache key.
                  * 
                  * Queue will reinitialize the cache if the cache is missing, so we can safely delete the cache key after getting the value
                  * See \App\Jobs\UserStat\UpdateFollowersCountCacheJob for more details
+                 * 
+                 * Note:
+                 * Redis getDel() is atomic
                  */
-                $followersCountCache = Cache::pull($key, null);
+                $cache = $redis->getDel($cacheKey);
 
-                if (isset($followersCountCache)) {
-                    $userId = str_replace(':followers_count', '', str_replace('user_stat:', '', $key));
+                if (isset($cache)) {
+                    $userId = str_replace(':followers_count', '', str_replace('user_stat:', '', $cacheKey));
 
                     // Update the UserStat followers_count with the cache value
-                    DB::transaction(function () use ($followersCountCache, $userId): void {
-                        $userStat = UserStat::where('user_id', $userId)->lockForUpdate()->first();
+                    DB::transaction(function () use ($cache, $userId): void {
+                        $userStats = UserStat::where('user_id', $userId)->lockForUpdate()->first();
 
-                        if ($userStat) {
-                            $userStat->update(['followers_count' => (int) $followersCountCache]);
+                        if ($userStats) {
+                            $userStats->update(['followers_count' => (int) $cache]);
                         }
                     }, attempts: config('custom.database.transaction.attempts'));
                 }
 
-                // $followersCountCache is null
+                // $cache is null
             }
         } while ($iterator !== '0');
     }

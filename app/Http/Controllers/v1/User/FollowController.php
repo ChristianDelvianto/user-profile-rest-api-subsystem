@@ -17,6 +17,9 @@ class FollowController extends Controller
 {
     /**
      * Handle the incoming request.
+     * 
+     * Note:
+     * $user below is a cached user. (See `routes/models.php`)
      */
     public function __invoke(FollowRequest $request, User $user): JsonResponse
     {

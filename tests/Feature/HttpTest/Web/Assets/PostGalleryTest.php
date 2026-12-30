@@ -75,10 +75,7 @@ class PostGalleryTest extends TestCase
             Http::batch(function (Batch $batch) use ($assetUrl, $concurrencyCount, $post, $postQueryCountCacheKey) {
                 for ($index = 0; $index < $concurrencyCount; $index++) {
                     $batch->as(($index + 1))
-                        ->withHeaders([
-                            'X-Test-Run' => $post->uuid,
-                            'X-Cache-Key' => $postQueryCountCacheKey
-                        ])
+                        ->withHeaders(['X-Cache-Key' => $postQueryCountCacheKey])
                         ->get($assetUrl);
                 }
             })
@@ -127,10 +124,7 @@ class PostGalleryTest extends TestCase
             Http::batch(function (Batch $batch) use ($assetUrl, $concurrencyCount, $post, $postQueryCountCacheKey) {
                 for ($index = 0; $index < $concurrencyCount; $index++) {
                     $batch->as(($index + 1))
-                        ->withHeaders([
-                            'X-Test-Run' => $post->uuid,
-                            'X-Cache-Key' => $postQueryCountCacheKey
-                        ])
+                        ->withHeaders(['X-Cache-Key' => $postQueryCountCacheKey])
                         ->get($assetUrl);
                 }
             })

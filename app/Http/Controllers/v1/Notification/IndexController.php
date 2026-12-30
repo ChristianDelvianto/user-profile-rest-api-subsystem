@@ -71,7 +71,7 @@ class IndexController extends Controller
              */
             $this->setIsReadAttribute(user: $request->user(), notifications: $pagination->getCollection());
 
-            $this->setGroupsCountValue(notifications: $pagination->getCollection());
+            $this->setGroupsCountAttribute(notifications: $pagination->getCollection());
         }
 
         return response()->json([
@@ -84,7 +84,7 @@ class IndexController extends Controller
     /**
      * Get notifications 'groups_count' cache and set the value.
      */
-    protected function setGroupsCountValue(Collection $notifications): void
+    protected function setGroupsCountAttribute(Collection $notifications): void
     {
         $groupsCountCacheKeyPattern = config('custom.cache.notification.pattern.groups_count');
 
@@ -131,7 +131,7 @@ class IndexController extends Controller
      */
     protected function setIsReadAttribute(User $user, Collection $notifications): void
     {
-        $userStat = UserStat::where('user_id', $user->id)->firstOr(function () {
+        $userStats = UserStat::where('user_id', $user->id)->firstOr(function () {
                         /**
                          * Why not return 404 Not Found instead?
                          * This could be misleading and confusing for frontend developers (if this repo developed by separate teams),
@@ -143,7 +143,7 @@ class IndexController extends Controller
                         throw new HttpException(500);
                     });
 
-        $lastReadNotificationAt = Carbon::parse($userStat->last_read_notification_at);
+        $lastReadNotificationAt = Carbon::parse($userStats->last_read_notification_at);
 
         foreach ($notifications as $notification) {
             /**

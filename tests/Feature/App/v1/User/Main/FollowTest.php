@@ -17,6 +17,7 @@ use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Override;
 use Tests\TestCase;
 
@@ -28,6 +29,7 @@ class FollowTest extends TestCase
     protected User $otherUser;
     protected User $user;
     protected string $otherUserFollowingCacheKey;
+    protected string $userCacheKey;
     protected string $userFollowersCountCacheKey;
     protected string $userFollowingCountCacheKey;
     protected string $userLatestAccountFollowerCacheKey;
@@ -49,6 +51,7 @@ class FollowTest extends TestCase
         $this->user = User::factory()->has(UserStat::factory(), 'stats')->create();
 
         $this->otherUserFollowingCacheKey = str_replace('*', $this->otherUser->id, config('custom.cache.user_stat.pattern.following_count'));
+        $this->userCacheKey = str_replace('*', $this->user->id, config('custom.cache.user.pattern.id'));
         $this->userFollowersCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.followers_count'));
         $this->userFollowingCountCacheKey = str_replace('*', $this->user->id, config('custom.cache.user_stat.pattern.following_count'));
         $this->userLatestAccountFollowerCacheKey = str_replace('*', $this->user->id, config('custom.cache.notification.last_group.pattern.account_follower'));
@@ -105,6 +108,56 @@ class FollowTest extends TestCase
         $this->actingAs($this->user, 'web')
             ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
             ->assertForbidden();
+    }
+
+    public function test_follow_throws_429_error_if_request_being_sent_more_than_throttle_max_attempts(): void
+    {
+        // We will enable throttle middleware for this test
+        $this->withMiddleware(ThrottleRequestsWithRedis::class);
+
+        /**
+         * To speed things up, we will modify the 'max_attempts' in config/custom/throttle.php
+         * 
+         * We will set the 'max_attempts' to 5
+         */
+        $maxAttempts = 5;
+        $attempts = $maxAttempts * 2; // 10
+
+        try {
+            /**
+             * The throttle is 'api.global' throttle
+             */
+            config(['custom.throttle.api.global.max_attempts' => $maxAttempts]);
+
+            for ($index = 0; $index < $attempts; $index++) {
+                if ($index < $maxAttempts) {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
+                        ->assertNoContent();
+                } else {
+                    $this->actingAs($this->otherUser, 'web')
+                        ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
+                        ->assertTooManyRequests();
+                }
+            }
+
+            // Now, let's try with different user, we will create different new user first
+            $user = User::factory()->has(UserStat::factory(), 'stats')->create();
+
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.user.follow', ['user' => $user->id]))
+                ->assertNoContent();
+
+            /**
+             * Let's try again following the first user where we got 429 error,
+             * see if the throttle still locking the user out
+             */
+            $this->actingAs($this->otherUser, 'web')
+                ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
+                ->assertTooManyRequests();
+        } finally {
+            Redis::flushAll(); // Clear the throttles
+        }
     }
 
     public function test_follow_UpdateFollowersCountCacheJob_queue_does_not_run_when_queue_middleware_lock_is_held(): void
@@ -264,6 +317,33 @@ class FollowTest extends TestCase
             ->assertNoContent();
 
         Queue::assertNothingPushed();
+    }
+
+    /**
+     * Note: Time travel will not work if CACHE_STORE has value 'redis'.
+     */
+    public function test_follow_will_reinitiate_user_cache_after_pass_cache_ttl_duration(): void
+    {
+        config(['cache.default' => 'array']);
+
+        $this->assertFalse(Cache::has($this->userCacheKey));
+
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
+            ->assertNoContent();
+
+        $this->assertTrue(Cache::has($this->userCacheKey));
+
+        $this->travel(config('custom.cache.user.ttl_duration'))->seconds();
+
+        $this->assertFalse(Cache::has($this->userCacheKey));
+
+        // Request again
+        $this->actingAs($this->otherUser, 'web')
+            ->postJson(route('api.v1.user.follow', ['user' => $this->user->id]))
+            ->assertNoContent(); // Idempotent
+
+        $this->assertTrue(Cache::has($this->userCacheKey));
     }
 
     /**

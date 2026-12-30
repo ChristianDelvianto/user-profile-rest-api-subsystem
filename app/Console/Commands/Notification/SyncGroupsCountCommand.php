@@ -4,7 +4,6 @@ namespace App\Console\Commands\Notification;
 
 use App\Models\Notification;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
@@ -45,49 +44,48 @@ class SyncGroupsCountCommand extends Command
          * 
          * In this repo, I have set the 'prefix' value to '' to prevent confusions
          */
-        $keyPattern = config('custom.cache.notification.pattern.groups_count'); // e.g. notification:*:groups_count, see config/custom/cache.php for more details
+        $cacheKeyPattern = config('custom.cache.notification.pattern.groups_count'); // e.g. notification:*:groups_count, see config/custom/cache.php for more details
         $chunkSize = 100;
         $iterator = '0';
 
-        $redis = Redis::connection('cache')->client();
+        $redis = Redis::connection('cache');
 
         do {
-            $result = $redis->scan($iterator, ['COUNT' => $chunkSize, 'MATCH' => $keyPattern]);
+            $result = $redis->client()->scan($iterator, ['COUNT' => $chunkSize, 'MATCH' => $cacheKeyPattern]);
 
             if ($result === false) {
                 break;
             }
 
             $iterator = $result[0]; // Extract next iterator position
-            $keys = $result[1]; // Extract keys array
+            $cacheKeys = $result[1]; // Extract cache keys array
 
-            if (empty($keys)) {
-                break;
-            }
-
-            foreach ($keys as $key) {
+            foreach ($cacheKeys as $cacheKey) {
                 /**
                  * Get the cache value and delete the cache key.
                  * 
                  * Queue will reinitialize the cache if the cache is missing, so we can safely delete the cache key after getting the value
                  * See \App\Jobs\Notification\UpdateGroupsCountCacheJob for more details
+                 * 
+                 * Note:
+                 * Redis getDel() is atomic
                  */
-                $groupsCountCache = Cache::pull($key, null);
+                $cache = $redis->getDel($cacheKey);
 
-                if (isset($groupsCountCache)) {
-                    $notificationUuid = str_replace(':groups_count', '', str_replace('notification:', '', $key));
+                if (isset($cache)) {
+                    $notificationUuid = str_replace(':groups_count', '', str_replace('notification:', '', $cacheKey));
 
                     // Update the notification groups_count with the cache value
-                    DB::transaction(function () use ($notificationUuid, $groupsCountCache): void {
+                    DB::transaction(function () use ($cache, $notificationUuid): void {
                         $notification = Notification::where('uuid', $notificationUuid)->lockForUpdate()->first();
 
                         if ($notification) {
-                            $notification->update(['groups_count' => (int) $groupsCountCache]);
+                            $notification->update(['groups_count' => (int) $cache]);
                         }
                     }, attempts: config('custom.database.transaction.attempts'));
                 }
 
-                // $groupsCountCache is null
+                // $cache is null
             }
         } while ($iterator !== '0');
     }

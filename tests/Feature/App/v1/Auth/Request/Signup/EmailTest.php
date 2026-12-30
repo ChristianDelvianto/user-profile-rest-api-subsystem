@@ -157,11 +157,9 @@ class EmailTest extends TestCase
             ->assertJsonValidationErrorFor('email');
     }
 
-    public function test_email_input_throws_422_error_if_the_value_has_character_length_more_than_255(): void
+    public function test_email_input_throws_422_error_if_the_value_has_character_length_more_than_254(): void
     {
-        $characterLength = 256;
-
-        $email = str_repeat('a', $characterLength);
+        $email = str_repeat('a', 255);
         $email .= '@example.com';
 
         $this->postJson(route('api.v1.auth.signup'), [
